@@ -829,6 +829,12 @@ breaks:
     new: 'abs(e["move"][1]), te - tc))'
     check: perform
     why: a shortened word would be given too little support
+  - name: p1_timing_in_rounded_seconds
+    file: tools/perform.py
+    old: 'f"{1000 * x:.1f}"'
+    new: 'f"{1000 * round(x, 2):.1f}"'
+    check: perform
+    why: a miss of 34 ms would print as 30 ms, inside its tolerance
   - name: p1_inferred_edge_as_heard
     file: tools/perform.py
     old: "            bounds[i][1] = bounds[i + 1][0] = (cores[i][2], cores[i + 1][1])"

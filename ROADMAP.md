@@ -42,8 +42,7 @@ The table counts checks, including P1's default levels and durations. Each leg o
 
 The voicing failure was on "the" when playing score 1 on take 2. P1 planned the onset at 1524 ms.
 Autocorrelation put it at 1490 ms on the main cut and 1485 ms on the wide cut. Both cuts matched the same
-voiced stretch. The table printed the main offset as 0.03 seconds, hiding that it exceeded 30 ms.
-Report timing in milliseconds when reviewing these cases.
+voiced stretch. P1 now displays the main offset as 34.3 ms, making the miss against the 30 ms limit visible.
 
 ### Small turns in playback
 

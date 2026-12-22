@@ -440,7 +440,7 @@ def duration_verdict(target, planned, lo, hi, aligned):
 
 def duration_row(word, quantity, target, planned, start, end, aligned):
     lo, hi = float(end[0] - start[1]), float(end[1] - start[0])
-    return (word, quantity, target, lo if lo == hi else f"{lo:.2f} to {hi:.2f}",
+    return (word, quantity, target, lo if lo == hi else (lo, hi),
             duration_verdict(target, planned, lo, hi, aligned))
 
 
@@ -502,8 +502,15 @@ def verdicts(out, text, targets, key_hz, variant):
 
 
 def show(res):
-    fmt = lambda v: "-" if v is None else (f"{v:+.2f}" if isinstance(v, float) else str(v))
-    return "\n".join(f"  {w:<10} {q:<24} target {fmt(t):<16} measured {fmt(m):<10} {v}" for w, q, t, m, v in res)
+    """The table of verdicts: pitch in semitones, timing in milliseconds, fine enough to show a miss as a miss."""
+    def fmt(q, v):
+        if v is None or isinstance(v, str):
+            return v or "-"
+        if q.startswith(("level", "movement")):
+            return f"{v:+.2f}"
+        return " to ".join(f"{1000 * x:.1f}" for x in (v if isinstance(v, tuple) else (v,))) + " ms"
+    return "\n".join(f"  {w:<10} {q:<24} target {fmt(q, t):<16} measured {fmt(q, m):<19} {v}"
+                     for w, q, t, m, v in res)
 
 
 def selftest():
@@ -656,6 +663,8 @@ def selftest():
     expect("voicing: moved", heard(0.11, 0.38), "fail")
     expect("voicing: an edge that vanished has no time", heard(0.11), "undecided")
     expect("voicing: a word without edges", voicing_verdict(([], []), planned, planned), (None, "undecided"))
+    expect("show: a 34 ms miss reads 34 ms", show([("the", "voicing edges", 0.0, 0.034, "fail")]).split()[-3:],
+           ["34.0", "ms", "fail"])
 
     # 4. played on the eSpeak reading and checked
     text = "She ate the banana."
