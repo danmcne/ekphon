@@ -825,10 +825,34 @@ breaks:
     why: a small first leg would be too brief for its turn to be measured
   - name: p1_turn_support_in_carrier_time
     file: tools/perform.py
-    old: 'abs(e["move"][1]), b - a))'
-    new: 'abs(e["move"][1]), te - tc))'
+    old: 'turn_points(e["move"], b - a)'
+    new: 'turn_points(e["move"], te - tc)'
     check: perform
     why: a shortened word would be given too little support
+  - name: p1_turn_never_held
+    file: tools/perform.py
+    old: "    if spare <= 0 or near"
+    new: "    if True or near"
+    check: perform
+    why: a small dip would be too brief for the median to keep
+  - name: p1_sufficient_turn_held
+    file: tools/perform.py
+    old: "near >= TURN_HOLD or "
+    new: "False or "
+    check: perform
+    why: a turn that already shows would be played with steeper legs
+  - name: p1_turn_level_not_held
+    file: tools/perform.py
+    old: "leave, final = share * END_HOLD,"
+    new: "leave, final = 0.0,"
+    check: perform
+    why: a level read slightly late would already be part of the dip
+  - name: p1_turn_end_not_held
+    file: tools/perform.py
+    old: "span - share * END_HOLD"
+    new: "span"
+    check: perform
+    why: a last frame slightly early would miss the return from the dip
   - name: p1_timing_in_rounded_seconds
     file: tools/perform.py
     old: 'f"{1000 * x:.1f}"'

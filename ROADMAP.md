@@ -18,20 +18,20 @@ The work goes in stages. Each answers a question that later stages depend on. Wh
 
 ## Next
 
-1. Test a curve that stays near a small pitch turn long enough for the filter to retain it. Start with the dip on
-   "ate" in the question on takes 2 and 3. Check all transfers for lost turns, shifted levels and timing errors.
+1. Check the remaining pitch and timing misses before listening. Four of the six pitch misses are on "she".
+   Compare the opening and end of reliable voicing with the times used to plan the pitch path.
 2. Run the listening test of stage 2.
 3. Move the tools from the 0.5 marks to 0.6.
 
 ### Playback checks before listening
 
-Of the 25 automatic transfers, 11 had at least one failure. All five existing directions in section 10 of the
+Of the 25 automatic transfers, 9 had at least one failure. All five existing directions in section 10 of the
 specification were also played on take 1. None had a failure. Every clip in both sets had some undecided results.
 The table counts checks, including P1's default levels and durations. Each leg of a turn counts separately.
 
 | Scores | Check | Pass | Undecided | Fail |
 |---|---|---:|---:|---:|
-| Automatic | Pitch | 157 | 48 | 10 |
+| Automatic | Pitch | 163 | 46 | 6 |
 | Automatic | Word duration | 17 | 83 | 0 |
 | Automatic | Alignment | 69 | 26 | 5 |
 | Automatic | Voicing edges | 93 | 6 | 1 |
@@ -52,13 +52,16 @@ around the peak and how long it stays at least one semitone below the peak on th
 upside down to a dip. If the smaller leg falls short of a full filter window, P1 can move the turn towards the
 middle. This estimate assumes continuous voicing and steady stretching within each leg.
 
-On the neutral recording both previously lost turns now pass. Across the five automatic scores on all five
-recordings, both legs passed for eight turns out of twenty, up from five. Every previously complete turn still
-passed. Of the individual pitch checks, four failures and two undecided results became passes. Two passes became
-undecided, both for score 2. On take 4 the first leg on "she" lost its pass where the second was already undecided.
-On take 5 the alignment of "the" shifted even though the audio there was identical. Ten pitch checks still fail.
-These are development recordings. The question's dip on neutral speech passed by a narrow margin, measuring
-1.01 semitones against the one-semitone threshold.
+If the pitch would still spend less than 30 ms near the peak or dip, P1 can hold the opening level, the
+turn and the final pitch. It allows up to 25 ms at each end and 30 ms at the turn. It shortens the holds
+together to leave at least 20 ms for the two ramps combined. It skips the holds if the turn would get
+less than 20 ms or either leg is at or below the one-semitone threshold.
+
+On the same development recordings, both legs passed for ten turns out of twenty, up from eight. All
+previously passing checks still passed. For the question on take 2, the dip and return on "ate" both passed.
+On take 3 both pitch methods found the dip. Autocorrelation measured a 2.15 semitone return by 917 ms.
+Cross-correlation included two more frames and measured 5.71 semitones by 937 ms. The target was 2.2.
+The return remains undecided. The short ramps have yet to be judged by ear.
 
 #### Why moving the dip is insufficient
 
@@ -68,10 +71,10 @@ The question asks for a fall of 1.2 semitones on "ate" followed by a rise of 2.2
 The planned movements on takes 2 and 3 lasted 90.5 and 96.2 ms, giving upper bounds of 15.1 and 16.0 ms.
 A full five-frame median needs three samples at that depth. With 10 ms spacing they span at least 20 ms.
 
-This bound assumes exact tracking of the requested opening and linear pitch in performed time. On both takes,
-both pitch methods used full windows at the measured minimum in the unshifted main alignment. At most two
-samples were deep enough relative to the measured opening. On take 3 the opening window was also centred 13 ms later than
-planned. A change to the curve must preserve the opening as well as the dip.
+This bound assumes exact tracking of the requested opening and linear pitch in performed time. With straight ramps,
+both pitch methods used full windows at the measured minimum on both takes in the unshifted main alignment.
+At most two samples were deep enough relative to the measured opening. On take 3 the opening window was also
+centred 13 ms later than planned.
 
 #### Earlier trials
 

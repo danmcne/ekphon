@@ -16,7 +16,8 @@ What P1 plays, with its declared choices where the score leaves them free:
   movement   ^n, _n, ^0: a straight path in semitones from the anchor time to the word's last voiced frame in the
              carrier. ^r_f, _f^r: the turn divides that time in proportion to the legs, so both move at one rate,
              unless a leg would then be too brief to measure: the turn moves towards the middle, only as far as
-             the smaller leg needs (turn_fraction).
+             the smaller leg needs (turn_fraction). If the extreme would still be too brief, the level, the extreme
+             and the final pitch are held, with both legs at one rate between them (turn_points).
   elsewhere  straight paths in semitones between those points; held before the first and after the last.
   :x         the word lasts x times its duration in the reference reading, times the carrier's tempo (its total
              word duration against the reference's); x = 1 when unwritten. With #n, syllable n (its vowel and the
@@ -65,6 +66,8 @@ DUR_REL, DUR_ABS, ALIGN_TOL = 0.10, 0.015, 0.030
 EDGE = 0.0005                             # seconds: duration-tier corners
 SUPPORT = (2 * ob.BLIP + 1) * ob.STEP     # seconds: the reliable-F0 median's full window (SPEC.md section 7)
 PHONE_RES = max(ob.SHIFTS)                # seconds: the least uncertainty of an edge between phones
+TURN_HOLD = (ob.BLIP + 1) * ob.STEP       # seconds: always holds three frames, a majority of the median's window
+END_HOLD = PHONE_RES + ob.STEP            # seconds: how far inside a movement either of its ends may be read
 EVENTS = ("prom", "level", "move", "len")  # what \sempre passes on
 TOKEN = re.compile(r'(?:[^\s"]+|"[^"]*")+')
 NUM = r"[0-9]+(?:\.[0-9]+)?"
@@ -208,6 +211,26 @@ def turn_fraction(first, second, span):
     return max(q, min(earliest, latest, 0.5))
 
 
+def turn_points(legs, span):
+    """Points between the anchor and the end of a turn of signed LEGS (semitones) lasting SPAN seconds, as (seconds
+    after the anchor, semitones from the level). Straight legs meeting at turn_fraction stay when the contour is
+    within the smaller leg less TURN of the extreme for TURN_HOLD: three frames then show both legs. Otherwise hold
+    the level, the extreme and the final pitch, and join them at one rate. If less than two frames would be left for
+    the joins, shorten all the holds in proportion. Keep straight legs when holding cannot help: a leg of TURN or
+    less has no margin beyond the threshold, and three frames span two steps."""
+    first, second = map(abs, legs)
+    q, spare = turn_fraction(first, second, span), min(first, second) - ob.TURN
+    near = span * spare * (q / first + (1 - q) / second)       # seconds within SPARE of the extreme
+    holds = TURN_HOLD + 2 * END_HOLD
+    ramps = max(span - holds, 2 * ob.STEP)
+    share = (span - ramps) / holds                             # of each hold: 1 when all fit
+    if spare <= 0 or near >= TURN_HOLD or share * TURN_HOLD < 2 * ob.STEP:
+        return [(span * q, legs[0])]
+    leave, final = share * END_HOLD, span - share * END_HOLD
+    reach = leave + ramps * first / (first + second)
+    return [(leave, 0.0), (reach, legs[0]), (reach + share * TURN_HOLD, legs[0]), (final, sum(legs))]
+
+
 def points(car, slots, dpts):
     """Pitch targets (carrier time, semitones from the key), in time order. The duration tier's points DPTS give the
     performed word's clock, on which a turn is placed (SPEC.md section 4.2)."""
@@ -231,8 +254,8 @@ def points(car, slots, dpts):
                 pts.append((te, lv + e["move"][0]))
             else:
                 a, b = warp(dpts, tc), warp(dpts, te)
-                tm = unwarp(dpts, a + (b - a) * turn_fraction(abs(e["move"][0]), abs(e["move"][1]), b - a))
-                pts += [(tm, lv + e["move"][0]), (te, lv + sum(e["move"]))]
+                pts += [(unwarp(dpts, a + t), lv + x) for t, x in turn_points(e["move"], b - a)]
+                pts.append((te, lv + sum(e["move"])))
     if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
         raise ValueError("pitch targets out of time order")
     return pts
@@ -575,6 +598,23 @@ def selftest():
     expect("turn: a leg of 1 st moves nothing", turn_fraction(1.0, 9.0, 0.2), 0.1)
     expect("turn: support is counted in output time",
            round(points(fake, parse(". +1^2_8", 2), even(0.4))[2][0], 6), 0.68)
+    def legs_read(legs, span, phase, inset):       # by observe.py, frames PHASE late, both ends read INSET inside
+        ts = phase + ob.STEP * np.arange(-10, round(span / ob.STEP) + 1)
+        ts = ts[ts <= span - inset + ob.EPS]
+        xs, ys = zip((0.0, 0.0), *turn_points(legs, span), (span, sum(legs)))
+        track = ob.reliable(ts, 100 * 2 ** (np.interp(ts, xs, ys) / 12))
+        turns = ob.estimate(track, inset - ob.STEP, span, span, 100.0)[1][0]
+        return tuple(np.diff(turns).round(2).tolist())
+    expect("turn: a held dip is read in full wherever the frames fall",
+           {legs_read((-1.2, 2.2), 0.1, phase, inset) for phase in np.arange(20) / 2000 for inset in (0.0, PHONE_RES)},
+           {(-1.2, 2.2)})
+    expect("turn: enough frames keep the straight legs", turn_points((2.1, -13.7), 0.169),
+           [(0.169 * turn_fraction(2.1, 13.7, 0.169), 2.1)])
+    held = [t for t, _ in turn_points((-1.2, 2.2), 0.09)]
+    expect("turn: a shortage comes out of all the holds alike",
+           np.diff([0.0, *held, 0.09]).round(6).tolist(),
+           [0.021875, 0.007059, 0.02625, 0.012941, 0.021875])
+    expect("turn: too short to hold keeps straight legs", len(turn_points((-1.2, 2.2), 0.07)), 1)
     bana = [("b", 0.0, 0.1), ("ɐ", 0.1, 0.2), ("n", 0.2, 0.3), ("æ", 0.3, 0.5)]
     split_word = dict(words=[dict(word="bana", start=0.0, end=0.5, vowels=[bana[1], bana[3]])])
     segs, dtargets = durations(split_word, split_word, parse("#2:1.5", 1))

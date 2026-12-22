@@ -14,6 +14,7 @@ declares its version, and each tool states the version it uses.
   recording now pass. Some transfers still miss their pitch targets.
 - P1 reports a range for durations with inferred boundaries and checks voicing separately from word alignment.
   The alignment check now compares midpoints after stretching the gap between word cores.
+- For short turns that straight ramps can lose, P1 can briefly hold the opening, turn and final pitch.
 - Playback checks display timing in milliseconds so that small misses are visible.
 
 ### Added
