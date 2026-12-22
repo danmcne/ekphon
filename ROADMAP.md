@@ -18,10 +18,32 @@ The work goes in stages. Each answers a question that later stages depend on. Wh
 
 ## Next
 
-1. Check the remaining pitch misses across carriers, starting with the question's dip on "ate" on takes 2 and 3.
-   Compare the pitch at the intended turn before and after filtering, and check where the opening window fell.
+1. Test a curve that stays near a small pitch turn long enough for the filter to retain it. Start with the dip on
+   "ate" in the question on takes 2 and 3. Check all transfers for lost turns, shifted levels and timing errors.
 2. Run the listening test of stage 2.
 3. Move the tools from the 0.5 marks to 0.6.
+
+### Playback checks before listening
+
+Of the 25 automatic transfers, 11 had at least one failure. All five existing directions in section 10 of the
+specification were also played on take 1. None had a failure. Every clip in both sets had some undecided results.
+The table counts checks, including P1's default levels and durations. Each leg of a turn counts separately.
+
+| Scores | Check | Pass | Undecided | Fail |
+|---|---|---:|---:|---:|
+| Automatic | Pitch | 157 | 48 | 10 |
+| Automatic | Word duration | 17 | 83 | 0 |
+| Automatic | Alignment | 69 | 26 | 5 |
+| Automatic | Voicing edges | 93 | 6 | 1 |
+| Hand-written | Pitch | 24 | 4 | 0 |
+| Hand-written | Word and syllable duration | 5 | 16 | 0 |
+| Hand-written | Alignment | 20 | 0 | 0 |
+| Hand-written | Voicing edges | 15 | 5 | 0 |
+
+The voicing failure was on "the" when playing score 1 on take 2. P1 planned the onset at 1524 ms.
+Autocorrelation put it at 1490 ms on the main cut and 1485 ms on the wide cut. Both cuts matched the same
+voiced stretch. The table printed the main offset as 0.03 seconds, hiding that it exceeded 30 ms.
+Report timing in milliseconds when reviewing these cases.
 
 ### Small turns in playback
 
@@ -38,6 +60,19 @@ undecided, both for score 2. On take 4 the first leg on "she" lost its pass wher
 On take 5 the alignment of "the" shifted even though the audio there was identical. Ten pitch checks still fail.
 These are development recordings. The question's dip on neutral speech passed by a narrow margin, measuring
 1.01 semitones against the one-semitone threshold.
+
+#### Why moving the dip is insufficient
+
+The question asks for a fall of 1.2 semitones on "ate" followed by a rise of 2.2. With straight legs lasting
+*f* and *r*, the pitch stays at least one semitone below the requested opening level for
+(0.2 / 1.2) × *f* + (0.2 / 2.2) × *r*. This is at most one sixth of the movement, wherever the turn falls.
+The planned movements on takes 2 and 3 lasted 90.5 and 96.2 ms, giving upper bounds of 15.1 and 16.0 ms.
+A full five-frame median needs three samples at that depth. With 10 ms spacing they span at least 20 ms.
+
+This bound assumes exact tracking of the requested opening and linear pitch in performed time. On both takes,
+both pitch methods used full windows at the measured minimum in the unshifted main alignment. At most two
+samples were deep enough relative to the measured opening. On take 3 the opening window was also centred 13 ms later than
+planned. A change to the curve must preserve the opening as well as the dip.
 
 #### Earlier trials
 
