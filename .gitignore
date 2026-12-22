@@ -1,0 +1,5 @@
+.agents/
+takes/*
+!takes/README.md
+__pycache__/
+*.pyc

@@ -1,0 +1,819 @@
+# Planted breaks for Ekphon's checks: each is one small edit the self-test must catch.
+# Run with planted.py, where the tools' dependencies are installed:  python3 planted.py planted.yaml
+root: .
+exclude: ['/takes/*', /.agents, /.git]
+timeout: 600
+checks:
+  observe: python -I tools/observe.py --selftest
+  perform: python -I tools/perform.py --selftest
+breaks:
+  - name: level_sign_flipped
+    file: tools/observe.py
+    old: "return 12 * math.log2(f / ref)"
+    new: "return 12 * math.log2(ref / f)"
+    check: observe
+    why: a raised vowel would be reported as lowered
+  - name: anchor_always_first_vowel
+    file: tools/observe.py
+    old: "    return vowels[anchor_index(ipa)]"
+    new: "    return vowels[0]"
+    check: observe
+    why: 'banana would be measured on its unstressed first vowel'
+  - name: stress_mark_ignored
+    file: tools/observe.py
+    old: "            out.append((ch, pending))"
+    new: "            out.append((ch, False))"
+    check: observe
+    why: 'a word stressed after its first full vowel would be anchored on the wrong vowel'
+  - name: unstressed_first_nucleus
+    file: tools/observe.py
+    old: "        if v not in REDUCED:\n            return i"
+    new: "        if True:\n            return i"
+    check: observe
+    why: 'an unstressed word would anchor on a reduced vowel instead of its first full vowel'
+  - name: vowel_mismatch_accepted
+    file: tools/observe.py
+    old: "    if not any(c.isalpha() for c in word) or not vowels or len(vowels) != len(nuclei(ipa)):"
+    new: "    if not any(c.isalpha() for c in word) or not vowels:"
+    check: observe
+    why: 'vowels that do not match the rules would silently pick some vowel'
+  - name: movement_end_is_onset
+    file: tools/observe.py
+    old: "    pts.append(float(s[-1]))"
+    new: "    pts.append(float(s[0]))"
+    check: observe
+    why: every movement would read as flat
+  - name: missing_movement_as_rise_zero
+    file: tools/observe.py
+    old: "    if len(seg) < 2:\n        return None"
+    new: "    if len(seg) < 2:\n        return (0.0, 0.0), 0.0, 0.0"
+    check: observe
+    why: 'an unmeasurable movement would be written as a measured flat one'
+  - name: missing_level_as_zero
+    file: tools/observe.py
+    old: "        levels, moves = [l for l, _ in row[\"estimates\"] if l is not None], []"
+    new: "        levels, moves = [l if l is not None else 0.0 for l, _ in row[\"estimates\"]], []"
+    check: observe
+    why: 'an unmeasurable level would be written as the key'
+  - name: dissent_averaged
+    file: tools/observe.py
+    old: "        turns_differ = (max(over_up) - min(over_up) > DISAGREE + ST_EPS\n                        or max(over_down) - min(over_down) > DISAGREE + ST_EPS)"
+    new: "        turns_differ = False"
+    check: observe
+    why: 'a rise-fall returning to its onset would be averaged into a confident flat line'
+  - name: disagreement_too_touchy
+    file: tools/observe.py
+    old: "DISAGREE = 2.0 "
+    new: "DISAGREE = 0.5 "
+    check: observe
+    why: 'a real rise would be reported unresolved because one estimate dips by a semitone first'
+  - name: extremes_not_overshoots
+    file: tools/observe.py
+    old: "        over_up = [h - max(0.0, e) for h, e in zip(his, ends)]"
+    new: "        over_up = list(his)"
+    check: observe
+    why: 'a straight rise whose end point varies would be reported unresolved'
+  - name: opposite_directions_accepted
+    file: tools/observe.py
+    old: "        if turns_opposed or \"complex\" in kinds or (max(ends) >= TURN - ST_EPS and min(ends) <= ST_EPS - TURN):"
+    new: "        if turns_opposed or \"complex\" in kinds:"
+    check: observe
+    why: 'estimates ending clearly higher and clearly lower would be averaged into a small movement'
+  - name: opposite_turns_accepted
+    file: tools/observe.py
+    old: "        if turns_opposed or \"complex\" in kinds or (max(ends) >= TURN - ST_EPS and min(ends) <= ST_EPS - TURN):"
+    new: "        if \"complex\" in kinds or (max(ends) >= TURN - ST_EPS and min(ends) <= ST_EPS - TURN):"
+    check: observe
+    why: 'rise-falls and fall-rises returning to the onset would average into a flat line'
+  - name: level_from_all_estimates
+    file: tools/observe.py
+    old: "        levels, moves = [l for l, _ in complete], [m for _, m in complete]"
+    new: "        levels, moves = [l for l, _ in row[\"estimates\"] if l is not None], [m for _, m in complete]"
+    check: observe
+    why: 'level and movement would come from different estimates and not add up to the end pitch'
+  - name: stress_mark_keeps_vowel_run
+    file: tools/observe.py
+    old: "            prev_vowel = False\n            continue"
+    new: "            continue"
+    check: observe
+    why: 'a stress mark between two vowels would merge them into one nucleus and lose the stress'
+  - name: reduced_vowel_dropped
+    file: tools/observe.py
+    old: "ɒɚɝᵻ\")"
+    new: "ɒɚɝ\")"
+    check: observe
+    why: 'words with ᵻ would lose a nucleus and anchor on the wrong vowel'
+  - name: arrows_reversed
+    file: tools/observe.py
+    old: "            first, second = (\"^\", \"_\") if move[0] == \"rise-fall\" else (\"_\", \"^\")"
+    new: "            first, second = (\"_\", \"^\") if move[0] == \"rise-fall\" else (\"^\", \"_\")"
+    check: observe
+    why: 'a rise-fall would be printed as a fall-rise'
+  - name: turning_points_dropped
+    file: tools/observe.py
+    old: "        if move[0] == \"net\":\n            text +="
+    new: "        if True:\n            text +="
+    check: observe
+    why: 'a rise-fall would be printed as a single movement'
+  - name: key_scaled
+    file: tools/observe.py
+    old: "        raise ValueError(\"no reliable F0 in the key take: no key\")\n    return float(np.median(f))"
+    new: "        raise ValueError(\"no reliable F0 in the key take: no key\")\n    return float(np.median(f)) * 1.1"
+    check: observe
+    why: 'every level would be off by a constant 1.65 semitones'
+  - name: tempo_scaling_inverted
+    file: tools/observe.py
+    old: "return [(dur(r) / dur(k)) / (total / key_total) for r, k in zip(rows, key_rows)]"
+    new: "return [(dur(r) / dur(k)) * (total / key_total) for r, k in zip(rows, key_rows)]"
+    check: observe
+    why: lengthening would include the overall tempo change instead of removing it
+  - name: reference_synthesized_anew
+    file: tools/observe.py
+    old: "    if text in _REFERENCES:\n        return _REFERENCES[text]"
+    new: "    return synthesize(text)"
+    check: observe
+    why: 'a fresh synthetic reading each time makes the alignment, and so the measurements, unrepeatable'
+  - name: sensitivity_rule_broken
+    file: tools/observe.py
+    old: "    return float(np.mean(values)), (max(values) - min(values)) / 2 if len(values) > 1 else None"
+    new: "    return float(np.mean(values)), max(0.1, (max(values) - min(values)) / 2)"
+    check: observe
+    why: 'a floor would report spread where the estimates agree, and a half range from a single estimate'
+  - name: octave_low_not_repaired
+    file: tools/observe.py
+    old: "                out[i] = cur[i] * 2"
+    new: "                out[i] = cur[i]"
+    check: observe
+    why: 'frames tracked an octave low would stay wrong'
+  - name: octave_repair_global
+    file: tools/observe.py
+    old: "            neighbours = np.concatenate([cur[max(0, i - window):i], cur[i + 1:i + 1 + window]])"
+    new: "            neighbours = cur[:1]"
+    check: observe
+    why: 'judging every frame against the first one lets a burst of hiss before the voice shift everything after it'
+  - name: second_turn_ignored
+    file: tools/observe.py
+    old: "    if len(pts) > 3:\n        return \"complex\""
+    new: "    if False:\n        return \"complex\""
+    check: observe
+    why: 'a contour with two turns would be written as one, losing a leg (up 4, down 2, up to 6 read as a rise)'
+  - name: extremes_from_end_point
+    file: tools/observe.py
+    old: "            pts.append(float(ext))"
+    new: "            pass"
+    check: observe
+    why: 'turning points would never be recorded: a rise-fall back to its onset would read as flat'
+  - name: entries_reversed_in_score
+    file: tools/observe.py
+    old: "    return entries, \" | \".join(notes)"
+    new: "    return entries[::-1], \" | \".join(notes)"
+    check: observe
+    why: 'measurements would be written under the wrong words'
+  - name: small_reversal_counts_as_turn
+    file: tools/observe.py
+    old: "        elif (ext - x) * trend >= TURN - ST_EPS:"
+    new: "        elif (ext - x) * trend > 0:"
+    check: observe
+    why: 'every wobble in the pitch track would count as a turn'
+  - name: words_reversed_in_score
+    file: tools/observe.py
+    old: "    out.append(\"> \" + line(words))"
+    new: "    out.append(\"> \" + line(words[::-1]))"
+    check: observe
+    why: 'the text line would not match the source while every entry check still passed'
+  - name: spikes_kept
+    file: tools/observe.py
+    old: "            out[seg] = despike(folded)"
+    new: "            out[seg] = folded"
+    check: observe
+    why: 'a 10 ms dip at a consonant would count as a turn'
+  - name: despike_window_too_wide
+    file: tools/observe.py
+    old: "BLIP = 2 "
+    new: "BLIP = 3 "
+    check: observe
+    why: 'a 30 ms excursion, which is heard, would be removed'
+  - name: despike_window_lopsided
+    file: tools/observe.py
+    old: "        w = min(half, n, len(fs) - 1 - n)"
+    new: "        w = min(half, len(fs) - 1 - n)"
+    check: observe
+    why: 'at a stretch edge the window would reach one way only and pull a final rise back by a frame'
+  - name: despike_across_gaps
+    file: tools/observe.py
+    old: "    for seg in np.split(np.arange(len(ts)), np.flatnonzero(np.diff(ts) > 1.5 * STEP) + 1):"
+    new: "    for seg in [np.arange(len(ts))]:"
+    check: observe
+    why: 'frames either side of a voiceless consonant would be mixed, in the median and in the octave repair'
+  - name: octave_repair_skipped
+    file: tools/observe.py
+    old: "        folded = fold_octaves(fs[seg]) if len(seg) >= 2 * BLIP + 1 else None"
+    new: "        folded = fs[seg].astype(float) if len(seg) >= 2 * BLIP + 1 else None"
+    check: observe
+    why: 'octave errors longer than 20 ms would reach the measurements'
+  - name: octave_repair_single_pass
+    file: tools/observe.py
+    old: "            neighbours = np.concatenate([cur[max(0, i - window):i], cur[i + 1:i + 1 + window]])"
+    new: "            neighbours = np.concatenate([fs[max(0, i - window):i], fs[i + 1:i + 1 + window]])"
+    check: observe
+    why: 'frames repaired in one pass would not help judge the next: an octave error next to a dip stays half repaired'
+  - name: flat_despite_turning_estimates
+    file: tools/observe.py
+    old: "                if abs(move[1][0]) < 0.05 and max(max(h, -l) for _, h, l in moves) > FLAT + ST_EPS:"
+    new: "                if False:"
+    check: observe
+    why: 'estimates that turn by 1.8 st would be averaged with flat ones into the mark ^0'
+  - name: short_stretches_kept
+    file: tools/observe.py
+    old: "        folded = fold_octaves(fs[seg]) if len(seg) >= 2 * BLIP + 1 else None"
+    new: "        folded = fold_octaves(fs[seg]) if len(seg) >= 1 else None"
+    check: observe
+    why: 'a lone voiced frame an octave off would reach the measurements unjudged'
+  - name: excursion_from_turning_points
+    file: tools/observe.py
+    old: "    return tuple(pts), max(0.0, float(s.max())), min(0.0, float(s.min()))"
+    new: "    return tuple(pts), max(pts), min(pts)"
+    check: observe
+    why: 'a peak that never returns far enough to be a turn would escape the ^0 test, and legs would miss the observed peak'
+  - name: empty_key_accepted
+    file: tools/observe.py
+    old: "    if len(f) == 0:\n        raise ValueError(\"no reliable F0 in the key take: no key\")"
+    new: "    if False:\n        raise ValueError(\"no reliable F0 in the key take: no key\")"
+    check: observe
+    why: 'a key take with no reliable F0 would give the key nan and every level nan'
+  - name: unsettled_octave_accepted
+    file: tools/observe.py
+    old: "        cur = out\n    return None"
+    new: "        cur = out\n    return cur"
+    check: observe
+    why: 'a stretch whose octave flips on every pass would be returned as if repaired'
+  - name: arrow_before_rounding
+    file: tools/observe.py
+    old: "            text += (\"^\" if shown(move[1][0]) >= 0 else \"_\")"
+    new: "            text += (\"^\" if move[1][0] >= 0 else \"_\")"
+    check: observe
+    why: 'a net of -0.01 st would be written _0.0 instead of the flat mark ^0'
+  - name: text_shape_unchecked
+    file: tools/observe.py
+    old: "    if text != text.strip() or any(c in text for c in \"\\n\\r\\v\\f\\x85\\u2028\\u2029\"):"
+    new: "    if False:"
+    check: observe
+    why: 'line breaks and indentation in the text would be lost from the written score'
+  - name: unsupported_turn
+    file: tools/observe.py
+    old: "        kind = turn if turn and (kinds == {turn} or shape(np.mean(his), np.mean(los), np.mean(ends)) == turn) else \"net\""
+    new: "        kind = shape(np.mean(his), np.mean(los), np.mean(ends))"
+    check: observe
+    why: 'averaged extremes of estimates that do not turn would be written as a turn'
+  - name: level_against_fixed_reference
+    file: tools/observe.py
+    old: "    return st(level_hz, key_hz), movement(track, anchor_t, end, level_hz)"
+    new: "    return st(level_hz, 100.0), movement(track, anchor_t, end, level_hz)"
+    check: observe
+    why: 'levels would be measured from 100 Hz whatever the key'
+  - name: quoted_file_name_accepted
+    file: tools/observe.py
+    old: "        if any(c in name for c in '\"\\\\') or not name.isprintable():"
+    new: "        if False:"
+    check: observe
+    why: 'a file name with a quotation mark would break the observation header'
+  - name: movement_past_word_end
+    file: tools/observe.py
+    old: "    seg = fs[(ts >= onset_t - EPS) & (ts <= end_t + EPS)]"
+    new: "    seg = fs[ts >= onset_t - EPS]"
+    check: observe
+    why: "a word's movement would run on into the next word"
+  - name: stretches_dropped
+    file: tools/observe.py
+    old: "        folded = fold_octaves(fs[seg]) if len(seg) >= 2 * BLIP + 1 else None"
+    new: "        folded = fold_octaves(fs[seg]) if len(seg) >= 100 else None"
+    check: observe
+    why: 'stretches under a second would be left out, and an empty track looks perfectly smooth'
+  - name: letterless_word_anchored
+    file: tools/observe.py
+    old: "    if not any(c.isalpha() for c in word) or not vowels or len(vowels) != len(nuclei(ipa)):"
+    new: "    if not vowels or len(vowels) != len(nuclei(ipa)):"
+    check: observe
+    why: 'a numeral would get pitch marks without the spoken form SPEC.md section 4 requires'
+  - name: sources_misattributed
+    file: tools/observe.py
+    old: "    for snd, name in zip(snds, names[1:]):"
+    new: "    for snd, name in zip(snds, names):"
+    check: observe
+    why: 'observations would be written under the wrong recording'
+  - name: text_as_espeak_argument
+    file: tools/observe.py
+    old: "    out = subprocess.run([\"espeak-ng\", \"-q\", \"--ipa\", \"-v\", voice, \"--stdin\"], input=text, capture_output=True,"
+    new: "    out = subprocess.run([\"espeak-ng\", \"-q\", \"--ipa\", \"-v\", voice, text], capture_output=True,"
+    check: observe
+    why: 'a text starting with a hyphen would be taken as an espeak-ng option'
+  - name: last_leg_merged_away
+    file: tools/observe.py
+    old: "    pts.append(float(s[-1]))\n    return tuple(pts), max(0.0, float(s.max())), min(0.0, float(s.min()))"
+    new: "    pts.append(float(s[-1]))\n    while len(pts) > 2 and abs(pts[-1] - pts[-2]) < TURN:\n        del pts[-2]\n    return tuple(pts), max(0.0, float(s.max())), min(0.0, float(s.min()))"
+    check: observe
+    why: 'merging a short last leg would delete confirmed turns and print a two-turn contour as a straight rise'
+  - name: every_net_a_rise
+    file: tools/observe.py
+    old: "            text += (\"^\" if shown(move[1][0]) >= 0 else \"_\")"
+    new: "            text += (\"^\" if True else \"_\")"
+    check: observe
+    why: 'falls would be written as rises'
+  - name: shape_from_extremes_only
+    file: tools/observe.py
+    old: "        kinds = {turn_kind(q) for q, _, _ in moves}"
+    new: "        kinds = {\"complex\" if len(q) > 3 else shape(h, l, q[-1]) for q, h, l in moves}"
+    check: observe
+    why: 'a confirmed fall followed by a small rebound would be written as a straight rise'
+  - name: header_key_fixed
+    file: tools/observe.py
+    old: "\\key {key_hz:.1f}Hz"
+    new: "\\key 100.0Hz"
+    check: observe
+    why: 'the header would not give the measured key'
+  - name: zero_return_written
+    file: tools/observe.py
+    old: "            if kind != \"net\" and abs(move[2][0]) < 0.05:"
+    new: "            if False:"
+    check: observe
+    why: 'a confirmed turn would be written with a return of 0.0, which reads as no turn'
+  - name: sensitivity_shows_means
+    file: tools/observe.py
+    old: "    half = lambda v: \"one estimate\" if v[1] is None else f\"{v[1]:.1f}\""
+    new: "    half = lambda v: \"one estimate\" if v[1] is None else f\"{v[0]:.1f}\""
+    check: observe
+    why: 'the comment line would give means as if they were half ranges'
+  - name: end_edge_excluded
+    file: tools/observe.py
+    old: "    seg = fs[(ts >= onset_t - EPS) & (ts <= end_t + EPS)]"
+    new: "    seg = fs[(ts >= onset_t - EPS) & (ts <= end_t)]"
+    check: observe
+    why: 'a frame on the word end would be lost to float rounding'
+  - name: vowel_edge_excluded
+    file: tools/observe.py
+    old: "    inside = np.flatnonzero((ts >= lo - EPS) & (ts <= hi + EPS))"
+    new: "    inside = np.flatnonzero((ts >= lo) & (ts <= hi))"
+    check: observe
+    why: 'a frame on the vowel edge would be lost to float rounding'
+  - name: sensitivity_comment_dropped
+    file: tools/observe.py
+    old: "                      + \"; \".join(sens) + \"\\n\""
+    new: "                      + \"\" + \"\\n\""
+    check: observe
+    why: 'the written score would lose its sensitivity line'
+  - name: trend_start_tolerance_dropped
+    file: tools/observe.py
+    old: "            if abs(x) >= TURN - ST_EPS:"
+    new: "            if abs(x) >= TURN:"
+    check: observe
+    why: 'a rise of exactly 1 st could fail to start a trend through float rounding'
+  - name: reversal_tolerance_dropped
+    file: tools/observe.py
+    old: "        elif (ext - x) * trend >= TURN - ST_EPS:"
+    new: "        elif (ext - x) * trend >= TURN:"
+    check: observe
+    why: 'a reversal of exactly 1 st could fail to count as a turn through float rounding'
+  - name: vowel_lower_edge_excluded
+    file: tools/observe.py
+    old: "    inside = np.flatnonzero((ts >= lo - EPS) & (ts <= hi + EPS))"
+    new: "    inside = np.flatnonzero((ts >= lo) & (ts <= hi + EPS))"
+    check: observe
+    why: 'a frame on the vowel start would be lost to float rounding'
+  - name: measure_ignores_key
+    file: tools/observe.py
+    old: "onset if acoustic else v[1] + d, hi, end, key_hz))"
+    new: "onset if acoustic else v[1] + d, hi, end, 100.0))"
+    check: observe
+    why: 'every written level would be measured from 100 Hz while every tested difference still held'
+  - name: second_leg_sensitivity_repeated
+    file: tools/observe.py
+    old: "        parts.append(f\"movement {half(move[1])}/{half(move[2])}\")"
+    new: "        parts.append(f\"movement {half(move[1])}/{half(move[1])}\")"
+    check: observe
+    why: 'the second leg would be given the first leg sensitivity'
+  - name: ends_tolerance_dropped
+    file: tools/observe.py
+    old: "        if turns_opposed or \"complex\" in kinds or (max(ends) >= TURN - ST_EPS and min(ends) <= ST_EPS - TURN):"
+    new: "        if turns_opposed or \"complex\" in kinds or (max(ends) >= TURN and min(ends) <= -TURN):"
+    check: observe
+    why: 'ends of exactly 1 st up and down could round inside the threshold and average into a flat line'
+  - name: shape_tolerance_dropped
+    file: tools/observe.py
+    old: "    turn = TURN - ST_EPS"
+    new: "    turn = TURN"
+    check: observe
+    why: 'a rise and fall of exactly 1 st could fail to count as a turn through float rounding'
+  - name: level_dropped_without_movement
+    file: tools/observe.py
+    old: "        levels, moves = [l for l, _ in row[\"estimates\"] if l is not None], []"
+    new: "        levels, moves = [], []"
+    check: observe
+    why: 'a word whose movement cannot be measured would lose its level too'
+  - name: lowest_from_turning_points
+    file: tools/observe.py
+    old: "    return tuple(pts), max(0.0, float(s.max())), min(0.0, float(s.min()))"
+    new: "    return tuple(pts), max(0.0, float(s.max())), min(pts)"
+    check: observe
+    why: 'a trough that never turns would be lost from the ^0 test and from fall-rise legs'
+  - name: unvoiced_vowel_gets_level
+    file: tools/observe.py
+    old: "    if w is None:\n        return None, None"
+    new: "    if w is None:\n        return 0.0, None"
+    check: observe
+    why: 'a vowel with no voiced frame would be given the key as its level'
+  - name: over_down_ignored
+    file: tools/observe.py
+    old: "        turns_differ = (max(over_up) - min(over_up) > DISAGREE + ST_EPS\n                        or max(over_down) - min(over_down) > DISAGREE + ST_EPS)"
+    new: "        turns_differ = (max(over_up) - min(over_up) > DISAGREE + ST_EPS\n                        or False)"
+    check: observe
+    why: 'fall-rises that disagree about the trough would average into a written fall-rise'
+  - name: one_pitch_method
+    file: tools/observe.py
+    old: "                for p in (pa, pc):"
+    new: "                for p in (pa, pa):"
+    check: observe
+    why: 'the cross-correlation track would never be used, and the sensitivity would shrink'
+  - name: shift_not_applied
+    file: tools/observe.py
+    old: "                hi, end = v[2] + d, min(rec.xmax, b + d)"
+    new: "                hi, end = v[2], min(rec.xmax, b + d)"
+    check: observe
+    why: 'alignment shifts would no longer move the vowel, so alignment error would not show in the sensitivity'
+  - name: shifts_zeroed
+    file: tools/observe.py
+    old: "SHIFTS = (-0.015, 0.0, 0.015)"
+    new: "SHIFTS = (0.0, 0.0, 0.0)"
+    check: observe
+    why: 'all six estimates would sit on one alignment, so alignment error would not show in the sensitivity'
+  - name: disagree_tolerance_dropped
+    file: tools/observe.py
+    old: "        turns_differ = (max(over_up) - min(over_up) > DISAGREE + ST_EPS\n"
+    new: "        turns_differ = (max(over_up) - min(over_up) > DISAGREE\n"
+    check: observe
+    why: 'overshoots exactly 2 st apart would count as disagreeing by floating-point error'
+  - name: flat_tolerance_dropped
+    file: tools/observe.py
+    old: "> FLAT + ST_EPS:"
+    new: "> FLAT:"
+    check: observe
+    why: 'an excursion of exactly 1.5 st would break ^0 by floating-point error'
+  - name: flat_ignores_troughs
+    file: tools/observe.py
+    old: "max(max(h, -l) for _, h, l in moves) > FLAT + ST_EPS:"
+    new: "max(h for _, h, l in moves) > FLAT + ST_EPS:"
+    check: observe
+    why: 'a dip of more than 1.5 st that never turns would be written as the mark ^0'
+  - name: initial_fall_ignored
+    file: tools/observe.py
+    old: "            if abs(x) >= TURN - ST_EPS:"
+    new: "            if x >= TURN - ST_EPS:"
+    check: observe
+    why: 'a contour that falls first would never start a trend, so fall-rises would be lost'
+  - name: median_for_mean
+    file: tools/observe.py
+    old: "    return float(np.mean(values)), (max(values) - min(values)) / 2 if len(values) > 1 else None"
+    new: "    return float(np.median(values)), (max(values) - min(values)) / 2 if len(values) > 1 else None"
+    check: observe
+    why: 'written values would be medians, not the means the method line states'
+  - name: p1_level_sign
+    file: tools/perform.py
+    old: "        pts.append((tc, lv))"
+    new: "        pts.append((tc, -lv))"
+    check: perform
+    why: 'P1 would play every level upside down'
+  - name: p1_key_ignored
+    file: tools/perform.py
+    old: "        call(tier, \"Add point\", float(t), float(key_hz * 2 ** (s / 12)))"
+    new: "        call(tier, \"Add point\", float(t), float(ob.key_of(carrier_snd) * 2 ** (s / 12)))"
+    check: perform
+    why: 'levels would be played against the carrier''s own pitch, not the declared key'
+  - name: p1_turn_not_midway
+    file: tools/perform.py
+    old: "                tm = tc + (te - tc) * abs(e[\"move\"][0]) / (abs(e[\"move\"][0]) + abs(e[\"move\"][1]))"
+    new: "                tm = (tc + te) / 2"
+    check: perform
+    why: 'the turn would not sit where P1 declares it'
+  - name: p1_duration_inverted
+    file: tools/perform.py
+    old: "            segs.append((wc[\"start\"], wc[\"end\"], d / dur(wc)))"
+    new: "            segs.append((wc[\"start\"], wc[\"end\"], dur(wc) / d))"
+    check: perform
+    why: 'a lengthened word would be shortened'
+  - name: p1_syllable_stretches_word
+    file: tools/perform.py
+    old: "            f_rest = rest_r * tempo / rest_c if rest_c > EDGE * 4 else 1.0"
+    new: "            f_rest = syl_target / (ce - cs)"
+    check: perform
+    why: '#n:x would lengthen the whole word, not the syllable'
+  - name: p1_default_level_not_key
+    file: tools/perform.py
+    old: "    return 0.0, \"default\""
+    new: "    return 3.0, \"default\""
+    check: perform
+    why: 'unmarked words would not sit at the key'
+  - name: p1_sempre_overrides_own
+    file: tools/perform.py
+    old: "                if e[k] is None:"
+    new: "                if scope[k] is not None:"
+    check: perform
+    why: '\sempre would overwrite marks the slot writes itself'
+  - name: p1_judge_sign_dropped
+    file: tools/perform.py
+    old: "            return \"fail\" if measured * target < 0 and abs(measured) > sens else \"undecided\""
+    new: "            return \"undecided\""
+    check: perform
+    why: 'a small target met with the wrong sign would pass'
+  - name: p1_judge_no_sensitivity_passes
+    file: tools/perform.py
+    old: "    if measured is None or sens is None:\n        return \"undecided\""
+    new: "    if measured is None or sens is None:\n        return \"pass\""
+    check: perform
+    why: 'a value with no sensitivity, or none at all, would pass'
+  - name: p1_alignment_unchecked
+    file: tools/perform.py
+    old: "\"pass\" if off <= ALIGN_TOL else \"fail\""
+    new: "\"pass\""
+    check: perform
+    why: 'a word played in the wrong place would pass'
+  - name: p1_duration_unchecked
+    file: tools/perform.py
+    old: "                    \"pass\" if abs(d - t[\"duration\"]) <= max(DUR_REL * t[\"duration\"], DUR_ABS) else \"fail\"))"
+    new: "                    \"pass\"))"
+    check: perform
+    why: 'a word of the wrong length would pass'
+  - name: p1_shape_unchecked
+    file: tools/perform.py
+    old: "    if move[0] != want:"
+    new: "    if False:"
+    check: perform
+    why: 'a rise-fall would pass for a straight rise of similar size'
+  - name: p1_flat_unchecked
+    file: tools/perform.py
+    old: "        within = [x <= MOVE_TOL + ob.ST_EPS for x in ex]"
+    new: "        within = [True for x in ex]"
+    check: perform
+    why: 'a movement would pass where ^0 was asked'
+  - name: p1_unseeded
+    file: tools/perform.py
+    old: "    parselmouth.praat.run(f\"random_initializeWithSeedUnsafelyButPredictably ({int(seed)})\")"
+    new: "    pass"
+    check: perform
+    why: 'the clip checked would not be the clip heard'
+  - name: syllable_choice_ignored
+    file: tools/observe.py
+    old: "        n = syllables[k] if syllables else None"
+    new: "        n = None"
+    check: perform
+    why: 'a #n level would be measured on the stressed vowel, not the chosen one'
+  - name: p1_zero_sign_passes
+    file: tools/perform.py
+    old: "        if measured * target <= 0 or abs(measured) <= sens:     # the sign must be resolved, and right"
+    new: "        if measured * target < 0:"
+    check: perform
+    why: 'a nonzero target measured as zero, or with an unresolved sign, would pass'
+  - name: p1_flat_single_estimate
+    file: tools/perform.py
+    old: "        if len(ex) < 2:\n            return [(\"movement\", 0.0, None, \"undecided\")]"
+    new: "        if len(ex) < 1:\n            return [(\"movement\", 0.0, None, \"undecided\")]"
+    check: perform
+    why: '^0 would pass on a single estimate'
+  - name: p1_flat_unresolved_passes
+    file: tools/perform.py
+    old: "\"pass\" if all(within) and note != \"movement unresolved\" else \"undecided\")"
+    new: "\"pass\" if all(within) else \"undecided\")"
+    check: perform
+    why: '^0 would pass where the estimates disagree about the shape'
+  - name: p1_cuts_not_compared
+    file: tools/perform.py
+    old: '        if r[4] != alt[4] and not r[4].startswith("undecided"):'
+    new: '        if False:'
+    check: perform
+    why: 'a verdict that depends on the alignment would stand'
+  - name: edge_at_core_end
+    file: tools/observe.py
+    old: "            edges[i][1] = edges[i + 1][0] = (d + c) / 2"
+    new: "            edges[i][1] = edges[i + 1][0] = d"
+    check: observe
+    why: 'the gap between two words would all go to the later one'
+  - name: pauses_ignored
+    file: tools/observe.py
+    old: "        runs = [r for r in inside if pause(*r)]"
+    new: "        runs = []"
+    check: observe
+    why: 'a pause would be counted inside the words around it'
+  - name: ambiguity_not_flipped
+    file: tools/observe.py
+    old: "    pause = lambda a, b: (b - a >= PAUSE_S) != (flip and AMBIGUOUS[0] <= b - a < AMBIGUOUS[1])"
+    new: "    pause = lambda a, b: b - a >= PAUSE_S"
+    check: observe
+    why: 'the pauses variant would equal the main alignment, so pause ambiguity would never show'
+  - name: onset_not_extended
+    file: tools/observe.py
+    old: "        edges[0][0] = min(edges[0][0], float(t[i]) - STEP / 2)"
+    new: "        pass"
+    check: observe
+    why: 'the first word would lose its initial consonant (the sh of She), biasing its duration and the tempo'
+  - name: sounding_ignores_silence
+    file: tools/observe.py
+    old: "    on = loud | voiced_"
+    new: "    on = np.ones(len(t), bool)"
+    check: observe
+    why: 'no silence would ever be found, so pauses would vanish and the first and last words would reach the cut'
+  - name: last_word_through_breath
+    file: tools/observe.py
+    old: "            while j < len(t) - 1 and voiced_[j + 1]:"
+    new: "            while j < len(t) - 1 and on[j + 1]:"
+    check: observe
+    why: 'breath after the sentence would lengthen the last word'
+  - name: offset_not_extended
+    file: tools/observe.py
+    old: "            edges[-1][1] = float(t[j]) + STEP / 2"
+    new: "            pass"
+    check: observe
+    why: 'the last word would end where its last letter was placed, not with its voicing'
+  - name: final_consonant_ignored
+    file: tools/observe.py
+    old: "    return last[-1] not in VOICELESS"
+    new: "    return True"
+    check: observe
+    why: 'a word ending in a voiceless consonant would be cut at its voicing'
+  - name: next_word_voicing_owned
+    file: tools/observe.py
+    old: "    keep = begins <= end + EPS"
+    new: "    keep = begins <= end + 1.0"
+    check: observe
+    why: 'a shifted window would measure the next word''s voicing as the end of this word''s movement'
+  - name: level_median_dropped
+    file: tools/observe.py
+    old: "    level_hz, anchor_t = float(np.median(fs[w[0]:w[1] + 1])), (ts[w[0]] + ts[w[1]]) / 2"
+    new: "    level_hz, anchor_t = float(fs[w[0]]), (ts[w[0]] + ts[w[1]]) / 2"
+    check: observe
+    why: 'one odd frame at the vowel onset would set the level'
+  - name: onset_window_one_frame
+    file: tools/observe.py
+    old: "    while (j + 1 < len(ts) and ts[j + 1] - ts[i] < WINDOW - EPS and ts[j + 1] - ts[j] <= 1.5 * STEP\n"
+    new: "    while False and (j + 1 < len(ts) and ts[j + 1] - ts[i] < WINDOW - EPS and ts[j + 1] - ts[j] <= 1.5 * STEP\n"
+    check: observe
+    why: 'the level would come from the first frame alone'
+  - name: movement_not_from_level
+    file: tools/observe.py
+    old: "    return st(level_hz, key_hz), movement(track, anchor_t, end, level_hz)"
+    new: "    return st(level_hz, key_hz), movement(track, anchor_t, end)"
+    check: observe
+    why: 'level and movement would not add up to the end pitch'
+  - name: acoustic_onset_dropped
+    file: tools/observe.py
+    old: "    if len(ts) and (prev is None or prev[0][0] in VOICELESS):"
+    new: "    if False:"
+    check: observe
+    why: 'after sh the vowel would start where the alignment says, potentially well into the voicing'
+  - name: acoustic_onset_after_voiced
+    file: tools/observe.py
+    old: "    if len(ts) and (prev is None or prev[0][0] in VOICELESS):"
+    new: "    if len(ts):"
+    check: observe
+    why: 'after a voiced consonant its own voicing onset would be taken for the vowel''s'
+  - name: acoustic_onset_shifted
+    file: tools/observe.py
+    old: "                    row[\"estimates\"].append(estimate(owned(p, b), onset if acoustic else v[1] + d, hi, end, key_hz))"
+    new: "                    row[\"estimates\"].append(estimate(owned(p, b), v[1] + d, hi, end, key_hz))"
+    check: observe
+    why: 'the acoustic onset would be ignored in measurement'
+  - name: warp_double_step_cheap
+    file: tools/observe.py
+    old: "    return d[i - 1, j - 1] + (d[i - 2, j - 1] if di == 2 else 0.0) + (d[i - 1, j - 2] if dj == 2 else 0.0)"
+    new: "    return d[i - 1, j - 1] * max(di, dj)"
+    check: observe
+    why: 'a double step could skip a badly matching frame, even a phone transition'
+  - name: disputed_values_written
+    file: tools/observe.py
+    old: "        entries.append(entry(r, None if dur else x, flag, omit, net))"
+    new: "        entries.append(entry(r, x, flag, (), net))"
+    check: observe
+    why: 'a disputed level, movement or lengthening would be transferred as definite'
+  - name: duration_dispute_tolerant
+    file: tools/observe.py
+    old: "        dur = x is not None and any(y is not None and abs(y - x) * sec > max(ALIGN_DUR * x * sec, ALIGN_DUR_S)"
+    new: "        dur = x is not None and any(y is not None and abs(y - x) * sec > 1.0"
+    check: observe
+    why: 'a lengthening that a pause decision moves by 20% would be written'
+  - name: p1_anchor_at_centre
+    file: tools/perform.py
+    old: "        tc, (lv, _) = (ts[win[0]] + ts[win[1]]) / 2, level_of(e)"
+    new: "        tc, (lv, _) = (v[1] + v[2]) / 2, level_of(e)"
+    check: perform
+    why: 'P1 would place the level where observe.py does not read it'
+  - name: agreed_fall_dropped
+    file: tools/observe.py
+    old: "            if net_direction(ends):                    # estimate goes at least FLAT the same way"
+    new: "            if False:"
+    check: observe
+    why: 'a disputed small rise would throw away an agreed 10 st fall'
+  - name: agreed_fall_loose
+    file: tools/observe.py
+    old: "    if all(e <= ST_EPS - FLAT for e in ends):"
+    new: "    if all(e <= 0 for e in ends):"
+    check: observe
+    why: 'a net movement would be kept when an estimate barely moves'
+  - name: alignments_net_ignored
+    file: tools/observe.py
+    old: "            omit = [q for q in omit if q != \"movement\"] + ([] if net else [\"movement\"])"
+    new: "            omit = [q for q in omit if q != \"movement\"] + [\"movement\"]"
+    check: observe
+    why: 'a fall all alignments agree on would be dropped because one resolves the turn'
+  - name: duration_seconds_floor_dropped
+    file: tools/observe.py
+    old: "max(ALIGN_DUR * x * sec, ALIGN_DUR_S)"
+    new: "ALIGN_DUR * x * sec"
+    check: observe
+    why: 'short words would lose their lengthening over alignment noise below 15 ms'
+  - name: window_past_vowel
+    file: tools/observe.py
+    old: "           and ts[j + 1] <= hi + EPS):"
+    new: "           and True):"
+    check: observe
+    why: 'a short vowel''s level would borrow pitch from the next sound'
+  - name: short_level_unflagged
+    file: tools/observe.py
+    old: "                         + ([\"level from under 30 ms of voicing\"] if r.get(\"short\") else [])) or None"
+    new: "                         + []) or None"
+    check: observe
+    why: 'a level read from too little voicing would look as good as any'
+  - name: annotations_repeated
+    file: tools/observe.py
+    old: "    note = \"; \".join(dict.fromkeys(parts)) or None                             # each annotation once"
+    new: "    note = \"; \".join(parts) or None"
+    check: observe
+    why: 'an entry would carry the same annotation twice'
+  - name: alignments_judged_apart
+    file: tools/observe.py
+    old: "            net = measured and net_sign(pooled) is not None    # rule over all alignments, each of which must have"
+    new: "            net = measured and net_sign(r) is not None    # rule over all alignments, each of which must have"
+    check: observe
+    why: 'a rise-fall in one alignment and a fall-rise in another would pass as an agreed fall'
+  - name: turn_unresolved_not_disputed
+    file: tools/observe.py
+    old: "        if \"movement\" in omit or any(summarize(x_)[2] == \"turn unresolved\" for x_ in every):"
+    new: "        if \"movement\" in omit:"
+    check: observe
+    why: 'a kept net fall would stand while another alignment falls under 1.5 st'
+  - name: p1_disputed_turn_passes
+    file: tools/perform.py
+    old: "    if move is None or note == \"turn unresolved\":"
+    new: "    if move is None:"
+    check: perform
+    why: 'a straight fall would pass where the measured turn is disputed'
+  - name: unmeasured_alignment_pooled
+    file: tools/observe.py
+    old: "            net = measured and net_sign(pooled) is not None    # rule over all alignments, each of which must have"
+    new: "            net = net_sign(pooled) is not None    # rule over all alignments, each of which must have"
+    check: observe
+    why: 'an alignment that measured no movement would be outvoted by the others, or the main one would write nan'
+  - name: sensitivity_of_unwritten_shape
+    file: tools/observe.py
+    old: "        written.append(sensitivity(r, omit, net))"
+    new: "        written.append(sensitivity(r))"
+    check: observe
+    why: 'the comment would report leg sensitivities for a movement written as net, or one left out'
+  - name: p1_repeated_word
+    file: tools/perform.py
+    old: "    for r, alt in zip(main, other):"
+    new: "    for r, alt in zip(main, other):\n        alt = {a[:2]: a for a in other}.get(r[:2], alt)"
+    check: perform
+    why: the last occurrence would decide every matching verdict
+  - name: p1_missing_target
+    file: tools/perform.py
+    old: "    if len(main) != len(other):"
+    new: "    if False:"
+    check: perform
+    why: a shortened verdict list would silently drop a target
+  - name: p1_wrong_target
+    file: tools/perform.py
+    old: "        if r[:3] != alt[:3]:"
+    new: "        if False:"
+    check: perform
+    why: different quantities could be counted as agreement
+  - name: unsupported_spelling
+    file: tools/observe.py
+    old: "if not re.fullmatch(\"[a-zA-Z']+\", word) or not word.strip(\"'\"):"
+    new: "if not word.strip(\"'\"):"
+    check: observe
+    why: a word outside the English vocabulary would reach the model
+  - name: sensitivity_scope_lost
+    file: tools/observe.py
+    old: "% sensitivity, main alignment only, half range"
+    new: "% sensitivity, half range"
+    check: observe
+    why: the reported spread could be mistaken for variation over all alignments
+  - name: p1_net_as_leg
+    file: tools/perform.py
+    old: '        return [(n, leg, note, "undecided") for n, leg in zip(names, legs)]'
+    new: '        return [(n, leg, move[1][0] if move else note, "undecided") for n, leg in zip(names, legs)]'
+    check: perform
+    why: a net endpoint would be shown as a measured leg of a disputed turn
+  - name: p1_check_before_save
+    file: tools/perform.py
+    old: "    return parselmouth.Sound(path)"
+    new: "    return out"
+    check: perform
+    why: the check would measure the in-memory rendering before WAV quantization
