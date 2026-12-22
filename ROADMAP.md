@@ -18,8 +18,8 @@ The work goes in stages. Each answers a question that later stages depend on. Wh
 
 ## Next
 
-1. Check the remaining pitch and timing misses before listening. Four of the six pitch misses are on "she".
-   Compare the opening and end of reliable voicing with the times used to plan the pitch path.
+1. Investigate how resynthesis changes the onset and end of voicing on "she". Use the controls below before
+   changing the pitch path again. Check all transfers for regressions with the same seed.
 2. Run the listening test of stage 2.
 3. Move the tools from the 0.5 marks to 0.6.
 
@@ -43,6 +43,25 @@ The table counts checks, including P1's default levels and durations. Each leg o
 The voicing failure was on "the" when playing score 1 on take 2. P1 planned the onset at 1524 ms.
 Autocorrelation put it at 1490 ms on the main cut and 1485 ms on the wide cut. Both cuts matched the same
 voiced stretch. P1 now displays the main offset as 34.3 ms, making the miss against the 30 ms limit visible.
+
+### Voicing at the edges of "she"
+
+Four of the six remaining pitch misses are on "she". Two cases were checked with the original sound, overlap-add
+resynthesis with the original pitch and timing, the score's pitch alone, its timing alone and both together.
+The times below use the main alignment. Pitch-only playback plans the movement on the original clock.
+
+- **Score 1 on take 3.** The score asks for a rise of 0.4 semitones. Autocorrelation put the last pitch of
+  "she" at +4.23 semitones above the key in the source and +1.25 after unchanged resynthesis. It ended at
+  −7.76 with pitch alone, −2.61 with timing alone and −7.86 with both. Cross-correlation also found the
+  abrupt fall. The last two frames account for most of it.
+- **Score 2 on take 4.** The target level is +7.7. Pitch alone gave +7.67 by both methods. With the duration
+  tier alone, the opening was measured at 678 ms against a mapped 816 ms. With both changes the opening was
+  measured at 677–682 ms and the level at +9.71. The pitch around the planned opening was close to +7.7.
+
+P1 fixes Praat's random seed at 1 for repeatability. Repeating each full render with seed 1 gave identical
+samples. With seeds 1, 2 and 3, the measured movement on take 3 was −7.80, −3.67 and −3.65 semitones. The
+opening level on take 4 was +9.71, +7.68 and +10.03. These two cases show sensitivity to resynthesis.
+They leave open how much of the effect a listener hears.
 
 ### Small turns in playback
 
@@ -96,7 +115,7 @@ Judge changes to the curve separately from the filtering and the choice of openi
 P1 compares the output aligner's midpoint with the midpoint of the two mapped core edges. It also checks the
 starts and ends of voiced stretches against the planned times. These checks can agree while the duration is
 undecided. For example, on take 2 with the question's score both checks pass for "ate" but its duration could be
-anywhere from 0.20 to 0.26 seconds against a target of 0.23 seconds.
+anywhere from 0.20 to 0.24 seconds against a target of 0.23 seconds.
 
 The duration range assumes that each word contains its aligned core. A disputed alignment leaves duration
 undecided. With agreement, the whole range must meet the tolerance for a pass, and the whole range must miss
