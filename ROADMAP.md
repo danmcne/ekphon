@@ -18,11 +18,28 @@ The work goes in stages. Each answers a question that later stages depend on. Wh
 
 ## Next
 
-1. Solve the two playback problems below.
+1. Check the remaining pitch misses across carriers, starting with the question's dip on "ate" on takes 2 and 3.
+   Compare the pitch at the intended turn before and after filtering, and check where the opening window fell.
 2. Run the listening test of stage 2.
 3. Move the tools from the 0.5 marks to 0.6.
 
-### Problem 1: small turns are lost in playback
+### Small turns in playback
+
+P1 now allows time for a small turn to survive the pitch filter. It starts with a constant rate of pitch change.
+For a rise followed by a fall, it estimates how long the pitch stays at least one semitone above the opening level
+around the peak and how long it stays at least one semitone below the peak on the return. The same test applies
+upside down to a dip. If the smaller leg falls short of a full filter window, P1 can move the turn towards the
+middle. This estimate assumes continuous voicing and steady stretching within each leg.
+
+On the neutral recording both previously lost turns now pass. Across the five automatic scores on all five
+recordings, both legs passed for eight turns out of twenty, up from five. Every previously complete turn still
+passed. Of the individual pitch checks, four failures and two undecided results became passes. Two passes became
+undecided, both for score 2. On take 4 the first leg on "she" lost its pass where the second was already undecided.
+On take 5 the alignment of "the" shifted even though the audio there was identical. Ten pitch checks still fail.
+These are development recordings. The question's dip on neutral speech passed by a narrow margin, measuring
+1.01 semitones against the one-semitone threshold.
+
+#### Earlier trials
 
 `tools/perform.py` was given scores measured from two readings of "She ate the banana.", one stressing "she" and one
 an incredulous question, and played them on a neutral recording. Each lost a turn: the rise before the fall on "she"
@@ -30,9 +47,27 @@ in the first, and the dip before the rise on "ate" in the second. The large fina
 Holding each turning point for three pitch frames recovered both turns on the neutral recording but caused misses on
 others, so it was not adopted.
 
-### Problem 2: a timing failure does not show what failed
+Placing each untimed turn halfway through its movement also recovered both turns on the neutral recording. Across the
+two scores on all five carriers, five first-leg verdicts improved and one went from pass to undecided. On the neutral
+carrier, the raw pitch tracks peaked 1.6–1.7 st above the requested opening level for the 2.1 st rise on "she". The
+reliable tracks peaked 0.7–1.0 st above it, near or below the 1 st threshold for counting a turn. On take 3 with
+midpoint placement, the main and wide alignments estimated the opening level at +10.2 and +7.7 st respectively.
+Judge changes to the curve separately from the filtering and the choice of opening window.
 
-Both scores also missed timing targets. Some of these misses come from the measurement. Where there is no pause, the
+### What timing can establish
+
+P1 compares the output aligner's midpoint with the midpoint of the two mapped core edges. It also checks the
+starts and ends of voiced stretches against the planned times. These checks can agree while the duration is
+undecided. For example, on take 2 with the question's score both checks pass for "ate" but its duration could be
+anywhere from 0.20 to 0.26 seconds against a target of 0.23 seconds.
+
+The duration range assumes that each word contains its aligned core. A disputed alignment leaves duration
+undecided. With agreement, the whole range must meet the tolerance for a pass, and the whole range must miss
+for a failure. A duration plan that misses the target fails independently.
+
+#### Why the earlier check gave misleading results
+
+Both scores also missed timing targets in the original comparison. Some of these misses come from the measurement. Where there is no pause, the
 aligner puts the boundary between two words at the middle of the gap between their cores. The performer stretches each
 half of the gap by its own word's factor. For a gap of length *g* and factors *f* and *h*, the middle of the stretched
 gap lies *g*(*h* − *f*)/4 later than the mapped boundary, so even perfect playback can fail the 30 ms check.
@@ -41,8 +76,13 @@ After "she" the gap was about 323 ms and the factors 1.69 and 0.71. This predict
 measured about 91 ms early. The last and first voiced frames around the gaps checked were all within 15 ms of their
 expected times. This supports the retiming itself, but voicing cannot locate a word boundary inside a gap.
 
-The question to settle is how to judge a word's duration when its boundary is inferred. The tolerances stay as they are
-until then. Stretching gaps differently, or putting all the extra time into vowels, caused other misses.
+The midpoint calculation explains much less of the late boundary after “ate” in the question render. Mapping the
+two core edges separately through the duration tier and taking their midpoint predicts a boundary 4 ms late. The
+output aligner puts it 44 ms late because it places the end of the “ate” core 72 ms after its mapped position and the
+start of the “the” core 8 ms after its mapped position. Correcting the midpoint calculation alone would still leave
+a 40 ms discrepancy. The acoustic position of the word boundary remains unresolved.
+
+Stretching gaps differently, or putting all the extra time into vowels, caused other misses.
 
 ## Stages
 

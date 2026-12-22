@@ -10,6 +10,10 @@ declares its version, and each tool states the version it uses.
 
 - The README introduces the whole project, for readers new to it.
 - The plan is now `ROADMAP.md`, without the working notes it used to hold.
+- `tools/perform.py` gives short pitch turns more time to survive filtering. Both lost turns on the neutral
+  recording now pass. Some transfers still miss their pitch targets.
+- P1 reports a range for durations with inferred boundaries and checks voicing separately from word alignment.
+  The alignment check now compares midpoints after stretching the gap between word cores.
 
 ### Added
 

@@ -14,7 +14,9 @@ What P1 plays, with its declared choices where the score leaves them free:
              measured there is the level. Unvalued prominence: * +3, ** +6, *0 -2; a written level wins. A word
              with neither gets 0, the key.
   movement   ^n, _n, ^0: a straight path in semitones from the anchor time to the word's last voiced frame in the
-             carrier. ^r_f, _f^r: the turn divides that time in proportion to the legs, so both move at one rate.
+             carrier. ^r_f, _f^r: the turn divides that time in proportion to the legs, so both move at one rate,
+             unless a leg would then be too brief to measure: the turn moves towards the middle, only as far as
+             the smaller leg needs (turn_fraction).
   elsewhere  straight paths in semitones between those points; held before the first and after the last.
   :x         the word lasts x times its duration in the reference reading, times the carrier's tempo (its total
              word duration against the reference's); x = 1 when unwritten. With #n, syllable n (its vowel and the
@@ -31,9 +33,20 @@ The check (provisional: a screen, not acoustic conformance). observe.py measures
 sensitivity (half range of up to six estimates) stands in for the measurement resolution. A level within 1 st and a
 movement leg within 1.5 st pass; a wrong sign fails; a target smaller than the sensitivity, a result met or missed
 only within it, a missing sensitivity or an unresolved measurement is undecided. A movement must have the asked
-shape; ^0 needs every estimate's excursion within 1.5 st. Durations: within 10% or 15 ms, whichever is larger,
-against the target in seconds (no tempo renormalisation). Alignment: the output's aligned word edges within 30 ms of
-the carrier's edges mapped through P1's own duration tier.
+shape; ^0 needs every estimate's excursion within 1.5 st.
+
+Timing has three rows per word. When words run together the aligner infers the shared boundary.
+  duration       within 10% or 15 ms, whichever is larger, of the target in seconds (no tempo renormalisation). An
+                 inferred edge may lie anywhere between the two words' cores: the duration passes only if every such
+                 place passes and fails if none does. A disputed alignment makes duration undecided. A plan that
+                 misses the target always fails. Cores are assumed to lie inside their words.
+                 Syllable edges inside a word are inferred too, and are taken as good to 15 ms at best.
+  alignment      a check of the measurement: the output's word edges within 30 ms of where the same rule puts them
+                 on the carrier's evidence mapped through P1's duration tier (cores with cores, pauses with pauses).
+                 An inferred edge against a heard one fails if they cannot meet within 30 ms, else is undecided.
+  voicing edges  a check of the playback, without the aligner's edges in the output: the first and last frames of the
+                 carrier's voiced stretches within 30 ms of their planned times. An edge with no counterpart, or a
+                 word with none, is undecided. It does not say where a word ends inside a gap or in running voice.
 """
 import os
 import re
@@ -50,6 +63,8 @@ PROMINENCE = {"*": 3.0, "**": 6.0, "*0": -2.0}
 LEVEL_TOL, MOVE_TOL = 1.0, ob.FLAT        # SPEC.md section 7: levels ±1 st, movements ±1.5 st
 DUR_REL, DUR_ABS, ALIGN_TOL = 0.10, 0.015, 0.030
 EDGE = 0.0005                             # seconds: duration-tier corners
+SUPPORT = (2 * ob.BLIP + 1) * ob.STEP     # seconds: the reliable-F0 median's full window (SPEC.md section 7)
+PHONE_RES = max(ob.SHIFTS)                # seconds: the least uncertainty of an edge between phones
 EVENTS = ("prom", "level", "move", "len")  # what \sempre passes on
 TOKEN = re.compile(r'(?:[^\s"]+|"[^"]*")+')
 NUM = r"[0-9]+(?:\.[0-9]+)?"
@@ -126,6 +141,22 @@ def word_info(words, phones, ipa):
     return out
 
 
+def edge_bounds(words, cores):
+    """Per word, [(earliest, latest) start, (earliest, latest) end]. Two words that share an edge have no pause between
+    them: observe.word_edges put it midway between their cores, and it may lie anywhere from one core to the other.
+    An outer edge left at its core has no limit outward. The other edges were heard (the ends of a pause, of the
+    first sound or of the last voicing) and have no range."""
+    bounds = [[(a, a), (b, b)] for _, a, b in words]
+    for i in range(len(words) - 1):
+        if words[i][2] == words[i + 1][1]:
+            bounds[i][1] = bounds[i + 1][0] = (cores[i][2], cores[i + 1][1])
+    if words[0][1] == cores[0][1]:
+        bounds[0][0] = (-np.inf, words[0][1])
+    if words[-1][2] == cores[-1][2]:
+        bounds[-1][1] = (words[-1][2], np.inf)
+    return bounds
+
+
 def analyse(snd, text):
     """The recording cut to its speech (time from 0), its words with phones, and its reliable F0 (autocorrelation)."""
     rec = ob.speech_part(snd)
@@ -134,7 +165,8 @@ def analyse(snd, text):
     ipa = ob.espeak_words(text)
     if len(ipa) != len(words):
         raise ValueError(f"espeak-ng gives {len(ipa)} words for {len(words)}")
-    return dict(rec=rec, words=word_info(words, phones, ipa), phones=phones, track=ob.tracks(rec)[0])
+    return dict(rec=rec, words=word_info(words, phones, ipa), phones=phones, track=ob.tracks(rec)[0],
+                bounds=edge_bounds(words, ob.ctc_cores(rec, text)))
 
 
 def anchor(w, syl):
@@ -156,8 +188,29 @@ def syllable(w, n):
     return (w["start"] if n == 1 else vs[n - 2][2]), (w["end"] if n == len(vs) else vs[n - 1][2])
 
 
-def points(car, slots):
-    """Pitch targets (carrier time, semitones from the key), in time order."""
+def turn_fraction(first, second, span):
+    """Where the turn between legs of FIRST and SECOND semitones falls in a movement lasting SPAN seconds (0 to 1):
+    at one rate, unless a leg would then show for less than SUPPORT. The first leg shows while the contour is TURN or
+    more from the opening level, on both sides of the turn; the second while it is TURN or more back from the turn.
+    Assume continuous voicing and uniform stretching within each leg. Move towards the middle only as far as
+    needed. A leg of TURN or less gives no time beyond the threshold, so keep the original proportions."""
+    q = first / (first + second)
+    if min(first, second) <= ob.TURN:
+        return q
+    need = SUPPORT / span
+    latest = 1 - need / (1 - ob.TURN / second)
+    if first >= second:
+        return min(q, max(latest, 0.5))
+    # For a smaller first leg, time above threshold is the sum of the approach and return portions.
+    # Solve q * (first - TURN) / first + (1 - q) * coming = need for the earliest turn.
+    coming = (first - ob.TURN) / second
+    earliest = (need - coming) * first / (coming * (second - first))
+    return max(q, min(earliest, latest, 0.5))
+
+
+def points(car, slots, dpts):
+    """Pitch targets (carrier time, semitones from the key), in time order. The duration tier's points DPTS give the
+    performed word's clock, on which a turn is placed (SPEC.md section 4.2)."""
     ts, _ = car["track"]
     pts = []
     for w, e in zip(car["words"], slots):
@@ -177,7 +230,8 @@ def points(car, slots):
             if len(e["move"]) == 1:
                 pts.append((te, lv + e["move"][0]))
             else:
-                tm = tc + (te - tc) * abs(e["move"][0]) / (abs(e["move"][0]) + abs(e["move"][1]))
+                a, b = warp(dpts, tc), warp(dpts, te)
+                tm = unwarp(dpts, a + (b - a) * turn_fraction(abs(e["move"][0]), abs(e["move"][1]), b - a))
                 pts += [(tm, lv + e["move"][0]), (te, lv + sum(e["move"]))]
     if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
         raise ValueError("pitch targets out of time order")
@@ -237,15 +291,31 @@ def warp(dpts, t):
     return float(xs[0] + np.sum(np.diff(grid) * (vals[1:] + vals[:-1]) / 2))
 
 
+def unwarp(dpts, u):
+    """Carrier time of output time u: warp's inverse, exact wherever the factor is constant (all but 1 ms corners)."""
+    xs = [p[0] for p in dpts]
+    return float(np.interp(u, [warp(dpts, x) for x in xs], xs))
+
+
+def voicing_edges(ts):
+    """(first frames, last frames) of the voiced stretches of a track with frame times TS."""
+    if len(ts) == 0:
+        return np.array([]), np.array([])
+    cut = np.flatnonzero(np.diff(ts) > 1.5 * ob.STEP)
+    return ts[np.concatenate([[0], cut + 1])], ts[np.concatenate([cut, [len(ts) - 1]])]
+
+
 def perform(carrier_snd, text, line, reference_snd, key_hz, seed=1):
     """(output sound, targets) for one notation line played on the carrier. Praat's overlap-add draws random
-    periods in voiceless stretches; the seed makes the output repeatable, so the clip checked is the clip heard."""
+    periods in voiceless stretches; the seed makes the output repeatable, so the clip checked is the clip heard.
+    A target's times are planned output times: "start" and "end" are ranges (edge_bounds), "planned" the word's
+    duration under the duration tier, "voicing" the first and the last frames of voiced stretches in the word."""
     car = analyse(carrier_snd, text)
     ref = car if reference_snd is carrier_snd else analyse(reference_snd, text)
     slots = parse(line, len(car["words"]))
-    pts = points(car, slots)
     segs, dtargets = durations(car, ref, slots)
     dpts = duration_points(car["rec"], segs)
+    pts = points(car, slots, dpts)
     manip = call(car["rec"], "To Manipulation", 0.01, ob.FLOOR, ob.CEILING)
     tier = call("Create PitchTier", "score", car["rec"].xmin, car["rec"].xmax)
     for t, s in zip(*pitch_values(car["rec"], pts)):
@@ -257,11 +327,15 @@ def perform(carrier_snd, text, line, reference_snd, key_hz, seed=1):
     call([manip, dtier], "Replace duration tier")
     parselmouth.praat.run(f"random_initializeWithSeedUnsafelyButPredictably ({int(seed)})")
     out = call(manip, "Get resynthesis (overlap-add)")
+    mapped = lambda bounds: tuple(warp(dpts, x) if np.isfinite(x) else x for x in bounds)
+    stretches = voicing_edges(car["track"][0])
     targets = []
-    for w, e, (d, syl) in zip(car["words"], slots, dtargets):
+    for w, e, (d, syl), (start, end) in zip(car["words"], slots, dtargets, car["bounds"]):
         lv, source = level_of(e)
+        voicing = [[warp(dpts, x) for x in ts if w["start"] - ob.EPS <= x <= w["end"] + ob.EPS] for ts in stretches]
         targets.append(dict(word=w["word"], level=lv, source=source, legs=e["move"], duration=d, syl=e["syl"],
-                            start=warp(dpts, w["start"]), end=warp(dpts, w["end"]),
+                            start=mapped(start), end=mapped(end),
+                            planned=warp(dpts, w["end"]) - warp(dpts, w["start"]), voicing=voicing,
                             syllable=None if syl is None else (syl[0], syl[1], warp(dpts, syl[2]), warp(dpts, syl[3]))))
     return out, targets
 
@@ -331,28 +405,99 @@ def merge(main, other):
     return result
 
 
+def worst(results):
+    return next((v for v in ("fail", "undecided") if v in results), "pass")
+
+
+def place(bounds):
+    """Where observe.word_edges puts an edge with this range: midway, or at the core when one side has no limit."""
+    lo, hi = bounds
+    return hi if lo == -np.inf else lo if hi == np.inf else (lo + hi) / 2
+
+
+def edge_verdict(planned, found):
+    """(seconds apart, verdict) of a word edge, from its planned range and its range in the output. Two inferred or
+    two heard edges are compared by the same rule. An inferred edge against a heard one is judged by their ranges."""
+    if (planned[0] < planned[1]) == (found[0] < found[1]):
+        off = float(abs(place(found) - place(planned)))
+        return off, "pass" if off <= ALIGN_TOL + ob.EPS else "fail"
+    off = float(max(0.0, planned[0] - found[1], found[0] - planned[1]))
+    return off, "fail" if off > ALIGN_TOL + ob.EPS else "undecided"
+
+
+def duration_verdict(target, planned, lo, hi, aligned):
+    """Compare the full range of possible durations with the target when the alignment supports it.
+    Check P1's own plan even when we cannot judge the audio."""
+    tol = max(DUR_REL * target, DUR_ABS) + ob.EPS
+    if abs(planned - target) > tol:
+        return "fail"
+    if not aligned:
+        return "undecided"
+    if hi < target - tol or lo > target + tol:
+        return "fail"
+    return "pass" if target - tol <= lo and hi <= target + tol else "undecided"
+
+
+def duration_row(word, quantity, target, planned, start, end, aligned):
+    lo, hi = float(end[0] - start[1]), float(end[1] - start[0])
+    return (word, quantity, target, lo if lo == hi else f"{lo:.2f} to {hi:.2f}",
+            duration_verdict(target, planned, lo, hi, aligned))
+
+
+def syllable_bounds(w, n, start, end):
+    """The ranges of syllable n's edges: the word's own at its ends, PHONE_RES each way inside it."""
+    s, e = syllable(w, n)
+    return (start if n == 1 else (s - PHONE_RES, s + PHONE_RES),
+            end if n == len(w["vowels"]) else (e - PHONE_RES, e + PHONE_RES))
+
+
+def moved(edge, planned, found):
+    """Seconds from a planned voicing edge to its counterpart: the nearest edge found, if this is also the planned edge
+    nearest to that one. None without a counterpart (voicing lost or joined, which is not a time)."""
+    if len(found) == 0:
+        return None
+    f = found[np.argmin(np.abs(found - edge))]
+    return float(f - edge) if planned[np.argmin(np.abs(planned - f))] == edge else None
+
+
+def voicing_verdict(mine, planned, found):
+    """(largest offset, verdict) of one word's voicing edges MINE, among all those PLANNED and FOUND; each argument
+    is a pair, first frames and last frames."""
+    offs = [moved(x, p, f) for m, p, f in zip(mine, planned, found) for x in m]
+    seen = [abs(x) for x in offs if x is not None]
+    largest = max(seen) if seen else None
+    if any(x > ALIGN_TOL + ob.EPS for x in seen):
+        return largest, "fail"
+    if not offs or None in offs:
+        return largest, "undecided"
+    return largest, "pass"
+
+
 def verdicts(out, text, targets, key_hz, variant):
     rows = ob.measure(out, text, key_hz, [t["syl"] for t in targets], variant)
     lead, tail, flip = ob.VARIANTS[variant]
-    words, phones = ob.align(ob.speech_part(out, lead, tail), text, flip)
+    rec = ob.speech_part(out, lead, tail)
+    words, phones = ob.align(rec, text, flip)
     info = word_info(words, phones, ob.espeak_words(text))
+    bounds = edge_bounds(words, ob.ctc_cores(rec, text))
+    planned = [np.array([x for t in targets for x in t["voicing"][k]]) for k in (0, 1)]
+    found = voicing_edges(ob.tracks(rec)[0][0])
     res = []
-    for t, row, w in zip(targets, rows, info, strict=True):
+    for t, row, w, (start, end) in zip(targets, rows, info, bounds, strict=True):
         level, move, note = ob.summarize(row)
         res.append((w["word"], f"level ({t['source']})", t["level"], level[0] if level else None,
                     judge(t["level"], *(level or (None, None)), LEVEL_TOL)))
         if t["legs"] is not None:
             res += [(w["word"],) + v for v in movement_verdicts(t["legs"], row, move, note)]
-        d = w["end"] - w["start"]
-        res.append((w["word"], "duration", t["duration"], d,
-                    "pass" if abs(d - t["duration"]) <= max(DUR_REL * t["duration"], DUR_ABS) else "fail"))
-        off = max(abs(w["start"] - t["start"]), abs(w["end"] - t["end"]))
-        res.append((w["word"], "alignment", 0.0, off, "pass" if off <= ALIGN_TOL else "fail"))
+        offs, results = zip(edge_verdict(t["start"], start), edge_verdict(t["end"], end))
+        aligned = worst(results) == "pass"
+        res.append(duration_row(w["word"], "duration", t["duration"], t["planned"], start, end, aligned))
+        res.append((w["word"], "alignment", 0.0, max(offs), worst(results)))
+        res.append((w["word"], "voicing edges", 0.0) + voicing_verdict(t["voicing"], planned, found))
         if t["syllable"] is not None:
-            s, e = syllable(w, t["syllable"][0])
-            target = t["syllable"][1]
-            res.append((w["word"], f"syllable {t['syllable'][0]} duration", target, e - s,
-                        "pass" if abs(e - s - target) <= max(DUR_REL * target, DUR_ABS) else "fail"))
+            n, target, s, e = t["syllable"]
+            res.append(duration_row(w["word"], f"syllable {n} duration", target, e - s,
+                                    *syllable_bounds(w, n, start, end), aligned))
     return res
 
 
@@ -406,9 +551,29 @@ def selftest():
     fake = dict(track=(np.round(np.arange(0.1, 1.005, 0.01), 2), np.full(91, 100.0)), phones=ph,
                 words=[dict(word="ab", start=0.0, end=0.4, ipa="ˈab", vowels=[ph[1]]),
                        dict(word="ad", start=0.4, end=1.0, ipa="ˈad", vowels=[ph[4]])])
+    even = lambda factor: [(0.0, factor), (1.0, factor)]
     expect("points: anchors at the onset windows, turn at one rate, end at the last voiced frame",
-           [(round(t, 6), v) for t, v in points(fake, parse(". +1^3_2", 2))],
+           [(round(t, 6), v) for t, v in points(fake, parse(". +1^3_2", 2), even(1.0))],
            [(0.11, 0.0), (0.51, 1.0), (0.804, 4.0), (1.0, 2.0)])
+    def shown_for(a, b, span):                     # seconds each leg shows, sampled from the path itself
+        q, u = turn_fraction(a, b, span), np.linspace(0, 1, 20001)
+        path = np.interp(u, [0, q, 1], [0, a, a - b])
+        return (round(span * float(np.mean(path >= ob.TURN)), 3),
+                round(span * float(np.mean((u > q) & (path <= a - ob.TURN))), 3))
+    expect("turn: enough support keeps one rate",
+           [turn_fraction(3.0, 2.0, 0.49), turn_fraction(4.0, 3.0, 0.3)], [3 / 5, 4 / 7])
+    expect("turn: a small first leg shows for 50 ms, no more", shown_for(2.0, 8.0, 0.2)[0], 0.05)
+    expect("turn: a small last leg shows for 50 ms, no more", shown_for(8.0, 2.0, 0.3)[1], 0.05)
+    expect("turn: never past the middle", turn_fraction(1.2, 10.0, 0.2), 0.5)
+    expect("turn: a leg of 1 st moves nothing", turn_fraction(1.0, 9.0, 0.2), 0.1)
+    expect("turn: support is counted in output time",
+           round(points(fake, parse(". +1^2_8", 2), even(0.4))[2][0], 6), 0.68)
+    bana = [("b", 0.0, 0.1), ("ɐ", 0.1, 0.2), ("n", 0.2, 0.3), ("æ", 0.3, 0.5)]
+    split_word = dict(words=[dict(word="bana", start=0.0, end=0.5, vowels=[bana[1], bana[3]])])
+    segs, dtargets = durations(split_word, split_word, parse("#2:1.5", 1))
+    expect("durations: #2 stretches syllable 2 alone", [tuple(round(x, 6) for x in s) for s in segs],
+           [(0.0, 0.2, 1.0), (0.2, 0.5, 1.5)])
+    expect("durations: the word grows by the syllable's share", round(dtargets[0][0], 6), 0.65)
     rec = parselmouth.Sound(np.zeros(1000), 1000.0)
     t, v = pitch_values(rec, [(0.3, 2.0), (0.5, 4.0)])
     expect("pitch: held before the first target", float(v[t < 0.3].max()), 2.0)
@@ -416,6 +581,7 @@ def selftest():
     dp = duration_points(rec, [(0.2, 0.4, 2.0)])
     expect("warp: a stretched span", round(warp(dp, 0.4) - warp(dp, 0.2), 3), 0.4)
     expect("warp: a gap unchanged", round(warp(dp, 0.8) - warp(dp, 0.5), 4), 0.3)
+    expect("warp: undone by unwarp", round(unwarp(dp, warp(dp, 0.35)), 6), 0.35)
 
     # 3. judging
     expect("judge: within tolerance", judge(2.0, 2.5, 0.2, 1.0), "pass")
@@ -457,6 +623,40 @@ def selftest():
            [("turn unresolved", "undecided")] * 2)
     expect("^0: within tolerance passes", movement_verdicts((0.0,), two, ("net", (0.0, 0.5)), None)[0][3], "pass")
 
+    # timing: what is inferred, what is heard
+    expect("edges: shared ones range between the cores, a last one at its core is open",
+           edge_bounds([("a", 0.1, 0.475), ("b", 0.475, 0.8), ("c", 1.0, 1.3)],
+                       [("a", 0.2, 0.35), ("b", 0.6, 0.7), ("c", 1.05, 1.3)]),
+           [[(0.1, 0.1), (0.35, 0.6)], [(0.35, 0.6), (0.8, 0.8)], [(1.0, 1.0), (1.3, np.inf)]])
+    expect("alignment: inferred edges compared by one rule",
+           [edge_verdict((0.70, 1.00), f)[1] for f in ((0.72, 1.02), (0.80, 1.05))], ["pass", "fail"])
+    expect("alignment: 30 ms inclusive",
+           [edge_verdict((0.5, 0.5), (x, x))[1] for x in (0.53, 0.530001)], ["pass", "fail"])
+    expect("duration: 15 ms inclusive", duration_verdict(0.1, 0.1, 0.115, 0.115, True), "pass")
+    expect("duration: disputed edges cannot establish a miss",
+           duration_verdict(0.30, 0.30, 0.35, 0.50, False), "undecided")
+    expect("alignment: heard edges compared directly",
+           [edge_verdict((0.50, 0.50), f)[1] for f in ((0.52, 0.52), (0.55, 0.55))], ["pass", "fail"])
+    expect("alignment: an inferred edge against a heard one",
+           [edge_verdict((0.70, 1.00), f)[1] for f in ((0.90, 0.90), (1.05, 1.05))], ["undecided", "fail"])
+    expect("duration: every place of its edges within tolerance",
+           duration_verdict(0.30, 0.30, 0.29, 0.31, True), "pass")
+    expect("duration: some places within tolerance", duration_verdict(0.30, 0.30, 0.20, 0.40, True), "undecided")
+    expect("duration: no place within tolerance", duration_verdict(0.30, 0.30, 0.35, 0.50, True), "fail")
+    expect("duration: no pass on edges found elsewhere", duration_verdict(0.30, 0.30, 0.29, 0.31, False), "undecided")
+    expect("duration: a plan that misses the target fails", duration_verdict(0.30, 0.45, 0.20, 0.50, True), "fail")
+    expect("syllable: an edge inside the word is good to 15 ms at best",
+           [tuple(round(x, 6) for x in b) for b in syllable_bounds(split_word["words"][0], 2, (0.0, 0.0), (0.5, 0.5))],
+           [(0.185, 0.215), (0.5, 0.5)])
+    expect("voicing: the edges of its stretches",
+           [x.tolist() for x in voicing_edges(np.array([0.10, 0.11, 0.12, 0.30, 0.31]))], [[0.10, 0.30], [0.12, 0.31]])
+    planned = (np.array([0.10, 0.30]), np.array([0.20, 0.40]))
+    heard = lambda *starts: voicing_verdict(([0.30], [0.40]), planned, (np.array(starts), np.array([0.20, 0.41])))[1]
+    expect("voicing: in place", heard(0.11, 0.32), "pass")
+    expect("voicing: moved", heard(0.11, 0.38), "fail")
+    expect("voicing: an edge that vanished has no time", heard(0.11), "undecided")
+    expect("voicing: a word without edges", voicing_verdict(([], []), planned, planned), (None, "undecided"))
+
     # 4. played on the eSpeak reading and checked
     text = "She ate the banana."
     snd, _ = ob.reference(text)
@@ -477,15 +677,22 @@ def selftest():
     expect("played: no target missed", [r[:2] for r in res if r[4] == "fail"], [])
     for q in (("ate", "level (direction)"), ("ate", "movement leg 1"), ("banana.", "level (direction)"),
               ("banana.", "movement leg 1"), ("banana.", "movement leg 2"), ("banana.", "duration"),
+              ("banana.", "voicing edges"),
               ("banana.", "alignment"), ("She", "level (direction)")):
         expect(f"played: {q[0]} {q[1]} passes", verdict.get(q), "pass")
     def against(word, quantity, **changes):        # the verdict on this output against altered targets
         wrong = [dict(t, **changes) if t["word"] == word else t for t in targets]
         return [v for w, q, _, _, v in check(out, text, wrong, key) if (w, q) == (word, quantity)]
     expect("check catches a level of the wrong sign", against("ate", "level (direction)", level=-4.0), ["fail"])
-    expect("check catches a misplaced word", against("ate", "alignment", start=targets[1]["start"] + 0.1), ["fail"])
-    expect("check catches a wrong duration", against("ate", "duration", duration=targets[1]["duration"] * 1.5),
+    expect("check catches a misplaced word",
+           against("ate", "alignment", start=tuple(x + 0.1 for x in targets[1]["start"])), ["fail"])
+    expect("check catches a plan of the wrong duration", against("ate", "duration", duration=targets[1]["duration"] * 1.5),
            ["fail"])
+    longer = targets[3]["duration"] * 1.5          # the plan agrees, so only the measured range can fail it
+    expect("check catches a wrong duration in the sound", against("banana.", "duration", duration=longer, planned=longer),
+           ["fail"])
+    late = [[x + 0.06 for x in xs] for xs in targets[3]["voicing"]]
+    expect("check catches voicing out of place", against("banana.", "voicing edges", voicing=late), ["fail"])
     expect("check catches the wrong shape", against("banana.", "movement leg 1", legs=(3.0,)), ["fail"])
     expect("check catches a movement where ^0 was asked", against("banana.", "movement", legs=(0.0,)), ["fail"])
     out2, targets2 = perform(snd, text, ". . . #2+0:1.5", snd, key)

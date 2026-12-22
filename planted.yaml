@@ -489,8 +489,8 @@ breaks:
     why: 'levels would be played against the carrier''s own pitch, not the declared key'
   - name: p1_turn_not_midway
     file: tools/perform.py
-    old: "                tm = tc + (te - tc) * abs(e[\"move\"][0]) / (abs(e[\"move\"][0]) + abs(e[\"move\"][1]))"
-    new: "                tm = (tc + te) / 2"
+    old: "    q = first / (first + second)"
+    new: "    q = 0.5"
     check: perform
     why: 'the turn would not sit where P1 declares it'
   - name: p1_duration_inverted
@@ -531,14 +531,14 @@ breaks:
     why: 'a value with no sensitivity, or none at all, would pass'
   - name: p1_alignment_unchecked
     file: tools/perform.py
-    old: "\"pass\" if off <= ALIGN_TOL else \"fail\""
+    old: "\"pass\" if off <= ALIGN_TOL + ob.EPS else \"fail\""
     new: "\"pass\""
     check: perform
     why: 'a word played in the wrong place would pass'
   - name: p1_duration_unchecked
     file: tools/perform.py
-    old: "                    \"pass\" if abs(d - t[\"duration\"]) <= max(DUR_REL * t[\"duration\"], DUR_ABS) else \"fail\"))"
-    new: "                    \"pass\"))"
+    old: "    if hi < target - tol or lo > target + tol:"
+    new: "    if False:"
     check: perform
     why: 'a word of the wrong length would pass'
   - name: p1_shape_unchecked
@@ -817,3 +817,75 @@ breaks:
     new: "    return out"
     check: perform
     why: the check would measure the in-memory rendering before WAV quantization
+  - name: p1_turn_support_ignored
+    file: tools/perform.py
+    old: "    return max(q, min(earliest, latest, 0.5))"
+    new: "    return q"
+    check: perform
+    why: a small first leg would be too brief for its turn to be measured
+  - name: p1_turn_support_in_carrier_time
+    file: tools/perform.py
+    old: 'abs(e["move"][1]), b - a))'
+    new: 'abs(e["move"][1]), te - tc))'
+    check: perform
+    why: a shortened word would be given too little support
+  - name: p1_inferred_edge_as_heard
+    file: tools/perform.py
+    old: "            bounds[i][1] = bounds[i + 1][0] = (cores[i][2], cores[i + 1][1])"
+    new: "            pass"
+    check: perform
+    why: a midpoint between two words would be judged as if it had been heard
+  - name: p1_open_edge_as_heard
+    file: tools/perform.py
+    old: "        bounds[-1][1] = (words[-1][2], np.inf)"
+    new: "        pass"
+    check: perform
+    why: a last edge left at the last letter would be judged as if it had been heard
+  - name: p1_edge_kinds_mixed
+    file: tools/perform.py
+    old: "    if (planned[0] < planned[1]) == (found[0] < found[1]):"
+    new: "    if True:"
+    check: perform
+    why: an inferred edge would be compared with a heard one as if both were known
+  - name: p1_duration_range_ignored
+    file: tools/perform.py
+    old: '    return "pass" if target - tol <= lo and hi <= target + tol else "undecided"'
+    new: '    return "pass"'
+    check: perform
+    why: a duration would pass although its inferred edges leave it open
+  - name: p1_duration_on_misplaced_edges
+    file: tools/perform.py
+    old: "    if not aligned:"
+    new: "    if False:"
+    check: perform
+    why: a duration could receive a definite verdict on disputed edges
+  - name: p1_plan_unchecked
+    file: tools/perform.py
+    old: "    if abs(planned - target) > tol:"
+    new: "    if False:"
+    check: perform
+    why: a plan that misses its target could be reported as undecided
+  - name: p1_voicing_unchecked
+    file: tools/perform.py
+    old: "    if any(x > ALIGN_TOL + ob.EPS for x in seen):"
+    new: "    if False:"
+    check: perform
+    why: sound played at the wrong time would pass
+  - name: p1_voicing_unmatched_passes
+    file: tools/perform.py
+    old: "    if not offs or None in offs:"
+    new: "    if False:"
+    check: perform
+    why: a word with no voicing edge to judge by would pass
+  - name: p1_voicing_one_way_match
+    file: tools/perform.py
+    old: "    return float(f - edge) if planned[np.argmin(np.abs(planned - f))] == edge else None"
+    new: "    return float(f - edge)"
+    check: perform
+    why: a voicing edge that vanished would be reported as one that moved
+  - name: p1_edge_rounding_fails
+    file: tools/perform.py
+    old: "if off <= ALIGN_TOL + ob.EPS else"
+    new: "if off <= ALIGN_TOL else"
+    check: perform
+    why: an edge exactly 30 ms off would miss through float rounding
