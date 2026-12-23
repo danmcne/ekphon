@@ -7,15 +7,17 @@ editor, and programs can parse it.
 Ordinary writing records the words and leaves out most of the delivery. "She ate the banana" can answer "What
 happened?", "Who ate it?" or "Did she eat the apple?", and each answer sounds different. Ekphon writes the
 difference down: which word stands out, where the voice rises and falls and how far, where it pauses, how loud and
-how fast it is, and in what accent.
+how fast it is, and in what accent. It can also say what the speaker means by it.
 
 ```
+! it was the banana, not the apple
 ^ .         .     .     #2**^4_5:1.25
 > She       ate   the   banana.
 ```
 
-The line starting with `>` is the text, left exactly as it was. The line starting with `^` directs it, with one
-entry for each word in order. A `.` asks for nothing. The entry for "banana" has four parts:
+The line starting with `>` is the text, left exactly as it was. The line starting with `!` gives the intention, in
+ordinary words. The line starting with `^` directs the delivery, with one entry for each word in order. A `.` asks
+for nothing. The entry for "banana" has four parts:
 
 | Part | Meaning |
 |---|---|
@@ -30,6 +32,7 @@ This is "She ate the BANANA", said to someone who thought it was the apple.
 
 | To direct | Write, for example |
 |---|---|
+| Intention | `! cannot believe it`, on a line of its own: what the speaker means or feels |
 | Prominence | `*` prominent, `**` the most prominent in its group, `*0` not prominent |
 | Pitch level | `+2`, `-3`: semitones above or below the speaker's key |
 | Pitch movement | `^` rise, `_` fall, `^_` rise then fall, `^4_5` with sizes, `^0` flat |
@@ -54,8 +57,9 @@ sizes, and `^4[25%]_5` also puts the peak a quarter of the way through. Anything
   the same score.
 - **Every mark has a test.** Some tests are measurements (semitones, milliseconds, decibels) and some are a listener's
   judgement. A recording can therefore be transcribed, and a performance checked against its score.
-- **Directions, measurements and interpretations stay apart.** What to perform goes above the text (`^`). What was
-  measured (`_`) and what a listener took it to mean (`"`) go below.
+- **What is asked goes above the text, what happened below.** Above are the intention (`!`) and the directions (`^`).
+  Below are what was measured (`_`) and what a listener took it to mean (`"`). Where intention and marks disagree, the
+  marks win.
 
 Existing systems do parts of this. SSML instructs speech synthesisers, and ToBI and its relatives describe recorded
 speech. We have not found one that people can comfortably read and write and that serves both purposes.
@@ -63,7 +67,7 @@ speech. We have not found one that people can comfortably read and write and tha
 
 ## Status
 
-**Experimental: draft 0.6 of the notation, and two prototype tools.** The notation may still change.
+**Experimental: draft 0.7 of the notation, and two prototype tools.** The notation may still change.
 
 - **Language:** the first target is English in a General American accent. There are design notes for other languages
   and scripts, but nothing is implemented for them.

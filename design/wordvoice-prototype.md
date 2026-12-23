@@ -36,6 +36,25 @@ vocal effort). Baseline pitch, register and accent are meant to come from the re
 **Not in v1**: accent lexicon or IPA, pronunciation accidentals, language switching ("bad French"), several
 characters' voices, training, voice conversion, SSML, a GUI, DSP effects.
 
+## From Ekphon marks to WordVoice controls
+WordVoice takes five controls for each word and chooses whatever is not set, so an empty slot sends nothing. The scales
+come from the code that labelled its training data (`get_dsp.py` in the WordVoice-5A-Pipeline repository). To
+translate an entry, draw its contour over the word and label that contour with the same rules.
+
+| Ekphon | WordVoice | Rule |
+|---|---|---|
+| `^`, `_`, `^_`, `_^`, `^0` | tone: rise, fall, peak, valley, flat | a straight movement below 1.5 st over the word is flat; from 4.5 st it is "strong" |
+| `+n`, `-n` | pitch, -1 to 1 | the word's mean height; 1 st is 0.065 |
+| `:x` | duration in ms | x times the word's duration in the plain reading, in steps of 40 ms |
+| dynamics | energy, 0 to 1 | 1 dB is 0.031 |
+| `\|`, `\|\|`, `\|N` | boundary b0 to b4 | no gap, up to 50, 180 or 400 ms, longer |
+
+**Declared choices** where the score leaves them free. Prominence has no control of its own: `**` raises the word 6 st
+and 4 dB, `*` 3 st and 2 dB, and `*0` lowers it 2 st and 2 dB and makes it flat. The heights are those of
+`tools/perform.py`.
+
+**Lost:** the syllable chosen by `#n`, the time of a turn, and exact sizes. Report them with every rendering.
+
 ## Stages (each may stop the project)
 Listening rule for every ear test: labels hidden, order randomised, loudness matched, context included; blind A/A
 pairs first. Comparative tests ask "which would you keep listening to?", ties and "neither" allowed; a win is

@@ -8,22 +8,30 @@ The work goes in stages. Each answers a question that later stages depend on. Wh
 
 | Stage | Question | State |
 |---|---|---|
-| 1. On paper | Can the readings people care about be told apart in writing? | Draft 0.6 written |
-| 2. Transfer | Does a score carry a reading to another recording? | **In progress**; listening test on hold |
+| 1. On paper | Can the readings people care about be told apart in writing? | Draft 0.7 written |
+| 2. Transfer | Does a score carry a reading to another recording? | Playback works in part; repairs set aside |
 | 3. Clarity | Can two people implement the notation from the document alone? | Not started |
-| 4. Speech synthesis | Can an existing synthesiser follow a score? | Not started |
+| 4. Speech synthesis | Can an existing synthesiser follow a score? | **In progress** |
 | 5. Direction | Can a program that has read the whole book write useful directions? | Not started |
 | 6. Trained performer | Does a synthesiser trained on scores follow them better? | Only if 2 and 4 show the need |
 | 7. Standard | Can others use it and exchange scores? | Not started |
 
 ## Next
 
-1. Investigate how resynthesis changes the onset and end of voicing on "she". Use the controls below before
-   changing the pitch path again. Check all transfers for regressions with the same seed.
-2. Run the listening test of stage 2.
-3. Move the tools from the 0.5 marks to 0.6.
+1. **Hear the five readings from a speech synthesiser.** The scores of section 10 of the specification go to
+   WordVoice, translated by the rules in [`design/wordvoice-prototype.md`](design/wordvoice-prototype.md). A listener
+   hears the clips unlabelled, mixed with plain readings, and says which question each one answers.
+2. **Compare the two upper layers**, if the marks come through: a plain reading, the intention alone, the marks alone,
+   and both. If the intention alone does as well, the marks matter mainly to people.
+3. **Test the score on a person.** Someone reads unfamiliar lines aloud from the marks alone and says what they think
+   is meant. That is set beside the intention, which they have not seen.
+4. Move the tools from the 0.5 marks to 0.7.
 
-### Playback checks before listening
+Repairs to the playback tool P1 are set aside. None of the five hand-written scores failed on it. The failures left
+in the automatic transfers are few, and the two that were traced come from Praat's resynthesis. The findings below are
+kept for whoever needs P1 again.
+
+### Playback checks
 
 Of the 25 automatic transfers, 9 had at least one failure. All five existing directions in section 10 of the
 specification were also played on take 1. None had a failure. Every clip in both sets had some undecided results.

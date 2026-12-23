@@ -19,6 +19,8 @@ declares its version, and each tool states the version it uses.
 
 ### Added
 
+- **The intention line.** `! cannot believe it` above the directions says what the speaker means or feels. It stays in
+  force until the next one. The marks win where the two disagree. This makes the draft 0.7.
 - This changelog.
 - The five test recordings of "She ate the banana.", in `takes/`.
 

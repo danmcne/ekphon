@@ -1,8 +1,9 @@
-# Ekphon, draft v0.6
+# Ekphon, draft v0.7
 
 Ekphon tells a reader how to speak a text. Put directions above the words and measurements or
-interpretations below them. The original words stay untouched. Each mark belongs to the word in
-the same position in the sequence. A formatter can line them up for the eye.
+interpretations below them. A line above the directions can say what the speaker means or feels.
+The original words stay untouched. Each mark belongs to the word in the same position in the
+sequence. A formatter can line them up for the eye.
 
 ```text
 ^ .     ^        |  .    **+2^4[25%]_5
@@ -29,9 +30,10 @@ Even the last entry leaves the word's duration free. An author can add `:1.25` t
 On a longer word, `#2` selects the second syllable. In `#2**+2^4[25%]_5:1.25` the level and the
 lengthening apply to that syllable. The pitch movement still runs to the end of the word's reliable voicing.
 
-**Status.** Draft 0.6 adds movements without numbers and an optional time for a single turn. Sections 4
-and 7 define their spelling and tests. The observation and playback prototypes still use the 0.5 subset.
-Writing a target precisely does not guarantee that a voice can realise it or a recording can resolve it.
+**Status.** Draft 0.7 adds the intention line (section 8.1). Draft 0.6 added movements without numbers and an
+optional time for a single turn. Sections 4 and 7 define their spelling and tests. The observation and playback
+prototypes still use the 0.5 subset. Writing a target precisely does not guarantee that a voice can realise it or a
+recording can resolve it.
 
 ## 1. Principles
 1. **The text survives.** Text lines keep the source's words, their order and its line structure exactly (the full
@@ -57,6 +59,7 @@ Each line of a score says what it is by its first characters:
 |---|---|
 | `> ` (or `>` alone for an empty source line) | **text**: one source line (or its first part) |
 | `+ ` | **text continuation**: the next part of the same source line |
+| `! ` (or `!` alone to end one) | **intention**: what the speaker means or feels, in free words |
 | `^ ` | **direction**: what to perform |
 | `_ ` | **observation**: what was measured |
 | `" ` | **interpretation**: what it was taken to mean |
@@ -68,14 +71,14 @@ Any other start is an error. Consume a line prefix once. On a text line remove o
 space. Everything after it is text, whatever characters it holds (`*`, `|`, `--`, `^`, `\`, `%`, digits, leading spaces). The visible prefix
 survives editors that strip indentation.
 
-**Fragments.** Lines group into fragments, each in this order: an optional direction line, one text or continuation
-line, then an optional observation line and an optional interpretation line. A long source line is wrapped into a
-text fragment followed by continuation fragments, each with its own notation rows and its own slot count; the parts
-are joined with one space, and scopes and groups carry across the wrap. A direction belongs
-to the text below it; observation and interpretation to the text above. An orphan notation or continuation line is
-an error. Each part (directions, observations, interpretations) keeps its own scope stack across fragments; a
-fragment without a direction line inherits the directions in force; a scope still open at the end of the score is
-an error.
+**Fragments.** Lines group into fragments, each in this order: an optional intention, an optional direction line,
+one text or continuation line, then an optional observation line and an optional interpretation line. A long source
+line is wrapped into a text fragment followed by continuation fragments, each with its own notation rows and its
+own slot count; the parts are joined with one space, and scopes and groups carry across the wrap. An intention or a
+direction belongs to the text below it; observation and interpretation to the text above. An orphan intention,
+notation or continuation line is an error. Each part (directions, observations, interpretations) keeps its own
+scope stack across fragments; a fragment without a direction line inherits the directions in force; a scope still
+open at the end of the score is an error.
 
 **Words and slots.** The separators are the Unicode White_Space characters other than line breaks (space, tab,
 no-break space ...); zero-width characters and combining marks belong to the word they sit in. The words of a text
@@ -86,10 +89,11 @@ word count of its text line. A notation line holds one **slot entry** per word, 
 **slot check**: each notation line has exactly as many slots as its text line has words; a mismatch is an error.
 After an edit to the text, it points to the line whose notation no longer fits.
 
-**Columns.** Runs of separators between words are not text: they only separate. A formatter may therefore pad
-text and notation lines alike to put each slot over (or under) its word and give commands their own columns, and may
-wrap a long source line into continuations at a word boundary. Columns carry no meaning; the parser counts. In
-right-to-left text, a view renders each word with its slot as one isolated cell.
+**Columns.** Runs of separators between words are not text: they only separate. A formatter may therefore pad text
+and notation lines alike to put each slot over (or under) its word and give commands their own columns, and may
+wrap a long source line into continuations at a word boundary. Columns carry no meaning; the parser counts. An
+intention has no slots, so the slot check and the padding pass over it. In right-to-left text, a view renders each
+word with its slot as one isolated cell.
 
 **What is kept exactly**: the words (every character, zero-width and combining ones included), their order, the
 line structure (source line breaks and empty lines), and the leading indentation of a source line (the separators
@@ -108,9 +112,9 @@ compare a changed text line with the last accepted version, move slots with thei
 is ambiguous (repeated words above all).
 
 ## 3. Header
-Declare the version once per score. Use `\version "0.6"` for the grammar and tests in this draft.
-Version 0.5 supports numbered movements only, with no turn time. A 0.6 reader accepts 0.5 scores
-and keeps their declared version. Apply the tests for that version.
+Declare the version once per score. Use `\version "0.7"` for the grammar and tests in this draft.
+Version 0.6 has no intention line. Version 0.5 also lacks movements without numbers and turn times.
+A 0.7 reader accepts 0.6 and 0.5 scores and keeps their declared version. Apply the tests for that version.
 
 **Compatibility.** A single arrow with a positive size in the 0.5 specification tests the net change.
 In 0.6 it also constrains the shape. For example, a rise of five semitones followed by a fall of two meets the
@@ -125,7 +129,7 @@ must report losses, including a dropped turn time or a choice of size for an unn
 The following header shows the available settings. File names and hashes in examples are placeholders.
 
 ```
-\version "0.6"
+\version "0.7"
 \voice reader { sample = "takes/take1.wav" sha256 = "..." }
 \key 190Hz  \range 12st
 \accent en-US:espeak-ng-1.52
@@ -135,7 +139,7 @@ The following header shows the available settings. File names and hashes in exam
 
 | Command | Meaning |
 |---|---|
-| `\version "0.6"` | notation version (required once) |
+| `\version "0.7"` | notation version (required once) |
 | `\voice NAME { sample = "FILE" sha256 = "HEX" recipe = "..." }` | a dry recording identifying the voice (sha256 required); optional recipe, e.g. `recipe = "voxwarp4 body=0.90 nose=0.40"`; omitted recipe parameters take the tool's defaults; an omitted recipe pitch follows the key; `\voice NAME` in a notation line switches voice for a passage |
 | `\key 190Hz` / `\key g3` | pitch origin; default: median reliable F0 of the voice's sample |
 | `\range 12st` | usual range (optional); default: the spread of reliable F0 in the sample |
@@ -409,10 +413,40 @@ landmarks on a reliable contour with smooth movement between them.
 | Peak at 220 ms | `^[25%]_` | Timing undecided. The frame straddles the boundary. |
 | No reliable voicing around the only possible peak | `^[25%]_` | Timing undecided. The gap still counts in elapsed time. |
 
-## 8. Directions above, measurements and meanings below
+## 8. What is asked above, what happened below
+
+| | In sound | In meaning |
+|---|---|---|
+| **Above the text**: asked of the performer | `^ ` direction | `! ` intention |
+| **Below the text**: found in a performance | `_ ` observation | `" ` interpretation |
+
+### 8.1 Intention
+
+An intention says in ordinary words what the speaker means, wants or feels: `! cannot believe it`,
+`! correcting him: not the apple`, `! excited, out of breath`. A reader uses it to settle whatever the marks leave
+free.
+
+- **It stays in force** until the next intention, as *Allegro* does over a staff. `!` alone ends it.
+- **It covers whole lines of the score.** To change it inside a sentence, wrap the text there with `+ ` and write the
+  new intention above the new part. There is no need to repeat an unchanged intention above a wrapped part.
+- **Everything after `! ` is free text.** It has no slots, marks or commands. Consecutive `!` lines are one
+  intention, joined with one space.
+- **The marks win.** Where a mark and the intention disagree, perform the mark. The intention never changes what the
+  marks require, and no mark may be inferred from it and written back as if the author had supplied it.
+- **It has no test in sound.** One feeling can be spoken in many ways, so no melody is prescribed for *excited* or
+  *questioning*. The only test is a listener who has not seen the score: an interpretation line records what they
+  heard, to be set beside the intention.
+- **A performer that cannot use it says so**, as for any unsupported mark.
+
+It is needed because the marks can be the same when the meaning is not: a sincere and a sarcastic *lovely* may share
+their pitch, length and loudness as far as the marks go. An annotation in a slot (section 4) differs in that it is a
+note to people. A performer may ignore it.
+
+### 8.2 Observations and interpretations
 ```
 \observation { source = "takes/take5.wav" method = "parselmouth 0.4.7, autocorrelation pitch 75-500 Hz" }
 \interpretation { listener = "listener1" }
+! cannot believe it
 ^ .     .     .     *^6
 > She   ate   the   banana.
 _ .     .     .     ^5.8±0.6
@@ -421,10 +455,10 @@ _ .     .     .     ^5.8±0.6
 Observation entries use the same marks with measured values and uncertainty; a pending observation is a line of
 `.`. Numbers here are illustrative.
 
-Both extensions apply to observation lines. An unnumbered observed leg records a known direction
-whose size is left unreported. Omit the percentage if timing is unknown. A missing observation supplies
-no evidence for an instruction. In particular a measured net change accompanied by “turn unresolved”
-cannot establish a straight movement or either leg of a turn.
+The movements without sizes and the turn times of section 4.1 apply to observation lines too. An unnumbered
+observed leg records a known direction whose size is left unreported. Omit the percentage if timing is unknown. A
+missing observation supplies no evidence for an instruction. In particular a measured net change accompanied by
+“turn unresolved” cannot establish a straight movement or either leg of a turn.
 
 In an observation only, a measured magnitude may carry its standard uncertainty immediately after the
 number, as in `^4±0.3_5±0.4`. A timed observation can give `^4[25±3%]_5`. The time uncertainty is in
@@ -434,37 +468,43 @@ not by themselves establish standard uncertainty. Record the measurement method 
 the observation. When copying a measurement into a direction, choose what to require explicitly.
 
 ## 9. Derived forms
-- **JSON**: lines, words with offsets into the stripped text (the strip test's result), slots, marks, scopes, parts,
-  annotations, comments and separators; schema-versioned; score -> JSON -> score reproduces the score exactly.
-  Preserve the distinction between an absent movement, a flat movement and an ordered sequence of
-  directed legs. Each leg has its own optional size. A two-leg movement has an optional turn percentage.
-  Keep omitted values absent through conversion. Preserve the written form separately from resolved
-  defaults, including the spelling of numbers.
-  Offsets into the original source are added, under their own name, only when a `\source` file has been verified.
-- **Printed view**: directions above the text (arrows with semitone numbers, dynamics as in music), observations and
-  interpretations below. A view may display `^` and `_` as ↑ and ↓ and show the percentage at the turn.
-  Only the ASCII spellings of the arrows are score syntax. A pitch staff relative to the key is optional.
+- **JSON**: lines, words with offsets into the stripped text (the strip test's result), slots, marks, scopes,
+  parts, intentions with the words they cover, annotations, comments and separators; schema-versioned; score ->
+  JSON -> score reproduces the score exactly. Preserve the distinction between an absent movement, a flat movement
+  and an ordered sequence of directed legs. Each leg has its own optional size. A two-leg movement has an optional
+  turn percentage. Keep omitted values absent through conversion. Preserve the written form separately from
+  resolved defaults, including the spelling of numbers. Offsets into the original source are added, under their own
+  name, only when a `\source` file has been verified.
+- **Printed view**: the intention in italics on top, directions above the text (arrows with semitone numbers,
+  dynamics as in music), observations and interpretations below. A view may display `^` and `_` as ↑ and ↓ and show
+  the percentage at the turn. Only the ASCII spellings of the arrows are score syntax. A pitch staff relative to
+  the key is optional.
 - **Export**: SSML where it can express a mark (losses listed); WordVoice word-level controls.
 - **Formatter**: pads columns so slots stand over their words; changes no meaning.
 
 ## 10. The five banana readings (first guesses; five independent excerpts sharing this header)
 ```
-\version "0.6"
+\version "0.7"
 \voice reader { sample = "takes/take1.wav" sha256 = "..." }
 \accent en-US:espeak-ng-1.52
 
+! a plain report of what happened
 ^ .         .     .     *_2
 > She       ate   the   banana.
 
+! she did, not him
 ^ **^4:1.2  \sempre *0 {  .    .    _2 }
 > She                     ate  the  banana.
 
+! she did eat it, she did not throw it away
 ^ *0        **^3_3:1.25   .     *0
 > She       ate           the   banana.
 
+! it was the banana, not the apple
 ^ .         .     .     #2**^4_5:1.25
 > She       ate   the   banana.
 
+! cannot believe it
 ^ .         .     .     *^6
 > She       ate   the   banana.
 ```
@@ -486,7 +526,7 @@ the text line is escaped or parsed.
 forte on *croissant*, said in an American accent; then piano and slowing from "and", *très lentement* in native French
 with a falling accent, the earlier tempo again, and mezzo-piano from "she".
 ```
-\version "0.6"
+\version "0.7"
 \voice narrator { sample = "ref.wav" sha256 = "..." recipe = "voxwarp4 body=1.08 nose=0.3" }
 \key c3 \accent en-US:espeak-ng-1.52 \tempo 4.5sps \mp
 ^ .  .     @en-GB#2*  |250  .\<  \lang fr \via en-US:naive-v0 { *\f }  ||
@@ -497,11 +537,11 @@ with a falling accent, the earlier tempo again, and mezzo-piano from "she".
 
 ## 13. Open points
 Scripts without spaces (`\segment`, `= ` lines), tone and pitch-accent languages and right-to-left display: design
-notes in design/other-languages.md, not part of v0.6.
+notes in design/other-languages.md, not part of v0.7.
 The full grammar outside the pitch part of a slot remains to be formalised. The reversal and timing
 tests need calibration, including the shortest interval on which listeners can distinguish an early turn
 from a late one. Other open questions include silence detection and stop closures, thresholds for dynamics
 and voice quality, transfer rules for `\via`, reusable named scopes and wrapping long entries.
 
 Draft history. Claude and Codex prepared v0.5 on 2026-12-19. Version 0.6 adds optional precision
-and turn timing on 2026-12-21.
+and turn timing on 2026-12-21. Version 0.7 adds the intention line on 2026-12-23.
