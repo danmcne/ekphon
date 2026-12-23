@@ -20,6 +20,7 @@ declares its version, and each tool states the version it uses.
 ### Added
 
 - This changelog.
+- The five test recordings of "She ate the banana.", in `takes/`.
 
 ## [0.6] - 2026-12-21
 

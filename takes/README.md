@@ -12,4 +12,6 @@ Read only the answer aloud; think the question first, so the answer comes out th
 
 - One take each; if a take feels wrong, redo it and keep the one you like.
 - A quiet room, the same microphone and distance (a phone's voice recorder is fine), normal speaking voice.
-- Keep the recordings private unless the speaker explicitly agrees to their release.
+
+The recordings are `banana1.wav` to `banana5.wav`, in the order of the table, by an American speaker. The contrasts are
+somewhat exaggerated, so they show the shape of each reading better than its usual size.

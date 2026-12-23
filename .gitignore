@@ -1,5 +1,6 @@
 .agents/
 takes/*
 !takes/README.md
+!takes/banana[1-5].wav
 __pycache__/
 *.pyc

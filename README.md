@@ -93,10 +93,10 @@ The first run downloads a speech model of about 360 MB (wav2vec 2.0, English).
 
 ```bash
 # Transcribe: the first recording is a neutral reading, which sets the key and the normal durations
-python tools/observe.py "She ate the banana." neutral.wav another.wav
+python tools/observe.py "She ate the banana." takes/banana1.wav takes/banana2.wav
 
-# Perform: MARKS is a direction line without its leading "^ "
-python tools/perform.py "She ate the banana." recording.wav neutral.wav "MARKS" out.wav
+# Perform: the recording to change, the neutral reading, then MARKS, a direction line without its leading "^ "
+python tools/perform.py "She ate the banana." takes/banana1.wav takes/banana1.wav "MARKS" out.wav
 
 # Check that the tools work here
 python tools/observe.py --selftest
@@ -122,7 +122,7 @@ Current limits:
 | [`CHANGELOG.md`](CHANGELOG.md) | what changed in each draft |
 | [`design/`](design) | prior art, other languages and scripts, a prototype for reading books aloud |
 | [`tests/cases.md`](tests/cases.md) | readings the notation must be able to express |
-| [`takes/`](takes/README.md) | the script for the test recordings (the recordings are private) |
+| [`takes/`](takes/README.md) | five recordings of "She ate the banana.", each answering a different question |
 
 ## Name
 
